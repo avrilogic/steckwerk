@@ -1,0 +1,138 @@
+:root {
+	color-scheme: light dark;
+	--bg: light-dark(#eef1f3, #12191e);
+	--surface: light-dark(#fff, #1a2329);
+	--raised: light-dark(#e4e9ec, #222d34);
+	--line: light-dark(#cdd5da, #34424b);
+	--text: light-dark(#17222a, #e2e9ed);
+	--muted: light-dark(#566670, #9aabb5);
+	--accent: light-dark(#0a5f73, #6cc3d6);
+	--on-accent: light-dark(#fff, #0d2026);
+	--good: light-dark(#1c7a45, #6ccf95);
+	--locked: light-dark(#8d5a00, #e3b35c);
+	--locked-bg: light-dark(#f8ebd0, #3a2d14);
+	--bad: light-dark(#a8322a, #ee8b82);
+	--bad-bg: light-dark(#f9e3e0, #3d1f1c);
+	--mono: 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+	--radius: 8px;
+}
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font: 15px/1.5 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+}
+h1,
+h2,
+h3,
+p {
+	margin: 0;
+}
+h2 {
+	font-size: 18px;
+}
+h3 {
+	font-size: 15px;
+}
+code,
+.mono {
+	font-family: var(--mono);
+	font-size: 0.87em;
+}
+.muted {
+	color: var(--muted);
+}
+a {
+	color: var(--accent);
+}
+button,
+input,
+select {
+	font: inherit;
+	color: inherit;
+}
+button,
+select,
+input:not([type='checkbox'], [type='radio']) {
+	min-height: 34px;
+	padding: 4px 12px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: var(--surface);
+}
+button {
+	cursor: pointer;
+	white-space: nowrap;
+}
+button:hover:not(:disabled) {
+	border-color: var(--muted);
+}
+button:disabled,
+select:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+button.primary {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--on-accent);
+}
+button.danger {
+	color: var(--bad);
+}
+button.plain {
+	border-color: transparent;
+	background: none;
+}
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+label.field {
+	display: grid;
+	gap: 4px;
+}
+label.field > span {
+	font-size: 13px;
+	color: var(--muted);
+}
+label.check {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+}
+input[type='checkbox'],
+input[type='radio'] {
+	accent-color: var(--accent);
+}
+.panel {
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+.problem {
+	color: var(--bad);
+}
+.dot::before {
+	content: '';
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-right: 7px;
+	border-radius: 50%;
+	background: currentColor;
+}
+.dot.good {
+	color: var(--good);
+}
+.dot.bad {
+	color: var(--bad);
+}
+.dot.locked {
+	color: var(--locked);
+}

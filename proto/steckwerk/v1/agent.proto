@@ -1,0 +1,133 @@
+syntax = "proto3";
+package steckwerk.v1;
+
+// Agent (Raspberry Pi) -> server (VM). The agent always dials.
+service AgentService {
+  // Trades a one-time join code for a permanent token.
+  rpc Join(JoinRequest) returns (JoinResponse);
+  // Stays open: the agent reports, the server gives orders. Needs
+  // "Authorization: Bearer <token>".
+  rpc Session(stream SessionRequest) returns (stream SessionResponse);
+}
+
+message JoinRequest {
+  string code = 1;
+  string hostname = 2;
+}
+message JoinResponse {
+  string agent_id = 1;
+  string token = 2;
+}
+
+message SessionRequest {
+  oneof event {
+    Hello hello = 1; // first message of every session
+    UsbDevices usb_devices = 2; // the whole list, on every change
+    GpioLines gpio_lines = 3; // the whole list, on every change
+    CommandResult result = 4;
+    Ping ping = 5;
+  }
+}
+
+message SessionResponse {
+  uint64 command_id = 1; // 0 for a ping
+  oneof command {
+    Ping ping = 2;
+    ExportUsb export_usb = 3;
+    ReleaseUsb release_usb = 4;
+    SetGpio set_gpio = 5;
+    SwitchGpio switch_gpio = 6;
+  }
+}
+
+message Ping {}
+
+message Hello {
+  string version = 1;
+  string hostname = 2;
+  string kernel = 3;
+}
+
+message CommandResult {
+  uint64 command_id = 1;
+  string error = 2; // empty: done
+}
+
+message UsbDevices {
+  repeated UsbDevice devices = 1;
+}
+
+message UsbDevice {
+  string bus_id = 1; // the port, e.g. "1-1.3"
+  uint32 vendor_id = 2;
+  uint32 product_id = 3;
+  string serial = 4;
+  string product = 5;
+  uint32 dev_id = 6; // busnum << 16 | devnum, changes with every replug
+  uint32 speed = 7; // enum usb_device_speed of the kernel
+  UsbState state = 8;
+  string protected_reason = 9; // set: the Pi needs it, never passed on
+  string link_id = 10; // data link made by this agent, survives restarts
+  bool video = 11; // a camera: only shown unless a rule says otherwise
+}
+
+enum UsbState {
+  USB_STATE_UNSPECIFIED = 0;
+  USB_STATE_LOCAL = 1; // used by the Pi itself
+  USB_STATE_READY = 2; // bound to usbip-host, nobody connected
+  USB_STATE_IN_USE = 3; // bound to usbip-host and connected
+}
+
+// Binds the device to usbip-host, dials the data port, proves itself with the
+// ticket and hands the connection to the kernel.
+message ExportUsb {
+  string bus_id = 1;
+  string link_id = 2;
+  bytes ticket = 3;
+  uint32 data_port = 4;
+}
+
+// Gives the device back to the Pi. Refused while it is in use.
+message ReleaseUsb {
+  string bus_id = 1;
+}
+
+message GpioLines {
+  repeated GpioLine lines = 1;
+}
+
+message GpioLine {
+  uint32 offset = 1;
+  string name = 2;
+  string used_by = 3; // consumer the kernel reports, e.g. "sysfs"
+  bool held = 4; // held by this agent; the fields below count only then
+  GpioConfig config = 5;
+  bool active = 6; // logical value, active_low already applied
+  string problem = 7; // why a configured line could not be taken
+}
+
+message GpioConfig {
+  uint32 offset = 1;
+  GpioDirection direction = 2;
+  bool active_low = 3;
+  // For a pin that is not an output yet, as after booting the Pi. One that is
+  // keeps its level.
+  bool initial_active = 4;
+}
+
+enum GpioDirection {
+  GPIO_DIRECTION_UNSPECIFIED = 0;
+  GPIO_DIRECTION_INPUT = 1;
+  GPIO_DIRECTION_OUTPUT = 2;
+}
+
+// The complete set of lines the agent shall hold. Lines already held with the
+// same config are left alone, lines missing here are given up.
+message SetGpio {
+  repeated GpioConfig lines = 1;
+}
+
+message SwitchGpio {
+  uint32 offset = 1;
+  bool active = 2;
+}

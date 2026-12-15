@@ -1,0 +1,184 @@
+syntax = "proto3";
+package steckwerk.v1;
+
+import "google/protobuf/timestamp.proto";
+import "steckwerk/v1/agent.proto";
+
+// Web UI -> server. Everything but Login needs the session cookie.
+//
+// Calls that cut a USB link or switch a locked pin answer with
+// FAILED_PRECONDITION while a print runs, and with ABORTED when Moonraker does
+// not answer; only the latter can be overridden with force.
+service ControlService {
+  rpc Login(LoginRequest) returns (LoginResponse);
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  // Sends the whole state at once and again on every change.
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+
+  rpc CreateJoinCode(CreateJoinCodeRequest) returns (CreateJoinCodeResponse);
+  rpc RemoveAgent(RemoveAgentRequest) returns (RemoveAgentResponse);
+  rpc SetAutoNew(SetAutoNewRequest) returns (SetAutoNewResponse);
+
+  rpc SetRule(SetRuleRequest) returns (SetRuleResponse);
+  rpc DeleteRule(DeleteRuleRequest) returns (DeleteRuleResponse);
+  rpc ConnectUsb(ConnectUsbRequest) returns (ConnectUsbResponse);
+  rpc DisconnectUsb(DisconnectUsbRequest) returns (DisconnectUsbResponse);
+
+  rpc SetPin(SetPinRequest) returns (SetPinResponse);
+  rpc DeletePin(DeletePinRequest) returns (DeletePinResponse);
+  rpc SwitchPin(SwitchPinRequest) returns (SwitchPinResponse);
+}
+
+message LoginRequest {
+  string password = 1;
+}
+message LoginResponse {}
+message LogoutRequest {}
+message LogoutResponse {}
+
+message WatchRequest {}
+message WatchResponse {
+  repeated Agent agents = 1;
+  repeated Rule rules = 2;
+  repeated Pin pins = 3;
+  repeated Event events = 4; // newest first
+  PrinterState printer = 5;
+  string version = 6;
+}
+
+enum PrinterState {
+  PRINTER_STATE_UNSPECIFIED = 0; // no Moonraker configured: nothing is locked
+  PRINTER_STATE_UNKNOWN = 1; // Moonraker does not answer: locked, force helps
+  PRINTER_STATE_FREE = 2;
+  PRINTER_STATE_BUSY = 3; // printing or paused: locked
+}
+
+message Agent {
+  string id = 1;
+  string name = 2;
+  bool online = 3;
+  google.protobuf.Timestamp since = 4; // of the current online/offline state
+  string address = 5;
+  Hello hello = 6;
+  bool auto_new = 7; // pass on every new device that has no rule
+  repeated Device devices = 8;
+  repeated GpioLine lines = 9;
+}
+
+message Device {
+  UsbDevice usb = 1;
+  string name = 2; // from the rule, else a readable default
+  RuleAction action = 3; // what applies to it
+  string rule_id = 4; // empty: no rule, the default applies
+  LinkState link = 5;
+  google.protobuf.Timestamp since = 6; // of the link
+  repeated string nodes = 7; // on the server, e.g. "/dev/ttyUSB0"
+  string problem = 8; // last failure while connecting
+}
+
+enum LinkState {
+  LINK_STATE_UNSPECIFIED = 0;
+  LINK_STATE_NONE = 1;
+  LINK_STATE_CONNECTING = 2;
+  LINK_STATE_CONNECTED = 3;
+  LINK_STATE_FOREIGN = 4; // in use by something else, e.g. the old scripts
+}
+
+// The most specific rule wins: VID:PID at one port, then VID:PID anywhere,
+// then Agent.auto_new. Cameras ignore auto_new.
+message Rule {
+  string id = 1;
+  string agent_id = 2;
+  uint32 vendor_id = 3;
+  uint32 product_id = 4;
+  string bus_id = 5; // empty: at every port
+  RuleAction action = 6;
+  string name = 7;
+}
+
+enum RuleAction {
+  RULE_ACTION_UNSPECIFIED = 0;
+  RULE_ACTION_AUTO = 1; // keep it connected
+  RULE_ACTION_SHOW = 2; // connect by hand only
+  RULE_ACTION_NEVER = 3; // refuse
+}
+
+message Pin {
+  string id = 1; // slug, part of the Moonraker address: /pins/<id>
+  string agent_id = 2;
+  string name = 3;
+  GpioConfig config = 4;
+  bool lock_while_printing = 5;
+  PinState state = 6; // output only
+  string problem = 7; // output only
+}
+
+enum PinState {
+  PIN_STATE_UNSPECIFIED = 0; // agent offline or line not held
+  PIN_STATE_OFF = 1;
+  PIN_STATE_ON = 2;
+}
+
+message Event {
+  google.protobuf.Timestamp time = 1;
+  string text = 2;
+  bool problem = 3;
+}
+
+message CreateJoinCodeRequest {}
+message CreateJoinCodeResponse {
+  string code = 1;
+  google.protobuf.Timestamp expires = 2;
+}
+message RemoveAgentRequest {
+  string agent_id = 1;
+}
+message RemoveAgentResponse {}
+message SetAutoNewRequest {
+  string agent_id = 1;
+  bool auto_new = 2;
+}
+message SetAutoNewResponse {}
+// Replaces the rule with the same agent, VID:PID and port.
+message SetRuleRequest {
+  Rule rule = 1;
+}
+message SetRuleResponse {
+  Rule rule = 1;
+}
+message DeleteRuleRequest {
+  string rule_id = 1;
+}
+message DeleteRuleResponse {}
+message ConnectUsbRequest {
+  string agent_id = 1;
+  string bus_id = 2;
+}
+message ConnectUsbResponse {}
+message DisconnectUsbRequest {
+  string agent_id = 1;
+  string bus_id = 2;
+  bool force = 3;
+}
+message DisconnectUsbResponse {}
+// Creates the pin when id is empty.
+message SetPinRequest {
+  Pin pin = 1;
+  bool force = 2;
+}
+message SetPinResponse {
+  Pin pin = 1;
+}
+message DeletePinRequest {
+  string pin_id = 1;
+  bool force = 2;
+}
+message DeletePinResponse {}
+message SwitchPinRequest {
+  string pin_id = 1;
+  bool active = 2;
+  bool force = 3;
+}
+message SwitchPinResponse {
+  Pin pin = 1;
+}

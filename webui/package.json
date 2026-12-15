@@ -1,0 +1,33 @@
+{
+	"name": "steckwerk-webui",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#lib/*": "./src/lib/*"
+	},
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"prepare": "svelte-kit sync || echo ''",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"test": "vitest --run"
+	},
+	"devDependencies": {
+		"@bufbuild/protoc-gen-es": "2.17.0",
+		"@sveltejs/adapter-static": "^4.0.1",
+		"@sveltejs/kit": "^3.5.2",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@types/node": "^24.19.5",
+		"svelte": "^5.60.2",
+		"svelte-check": "^4.8.0",
+		"typescript": "^6.0.0",
+		"vite": "^8.4.2",
+		"vitest": "^5.1.2"
+	},
+	"dependencies": {
+		"@bufbuild/protobuf": "2.17.0",
+		"@connectrpc/connect": "^2.4.1",
+		"@connectrpc/connect-web": "^2.4.1"
+	}
+}

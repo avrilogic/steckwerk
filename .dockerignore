@@ -1,0 +1,7 @@
+.git
+bin
+dist
+webui/node_modules
+webui/build
+webui/.svelte-kit
+test/e2e/out

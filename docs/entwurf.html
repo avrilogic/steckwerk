@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fernadapter: Entwurf</title>
+<style>
+:root{
+  --grund:#eef1f3; --flaeche:#fff; --tief:#e4e9ec; --linie:#cdd5da;
+  --text:#17222a; --leise:#566670; --akzent:#0a5f73; --akzent-hell:#d8eaee;
+  --gut:#1c7a45; --gut-hell:#dcf0e4; --sperre:#8d5a00; --sperre-hell:#f8ebd0; --rot:#a8322a;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --grund:#12191e; --flaeche:#1a2329; --tief:#222d34; --linie:#34424b;
+  --text:#e2e9ed; --leise:#9aabb5; --akzent:#6cc3d6; --akzent-hell:#17383f;
+  --gut:#6ccf95; --gut-hell:#17372a; --sperre:#e3b35c; --sperre-hell:#3a2d14; --rot:#ee8b82;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--grund);color:var(--text);font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:48px 24px 80px}
+h1{font-size:34px;line-height:1.15;margin:0 0 12px;letter-spacing:-.015em;text-wrap:balance}
+h2{font-size:22px;line-height:1.3;margin:56px 0 12px;text-wrap:balance}
+h3{font-size:16px;margin:0 0 6px}
+p{margin:0 0 14px;max-width:68ch}
+.lead{font-size:18px;color:var(--leise)}
+code,.m{font-family:var(--mono);font-size:.88em}
+ul{margin:0 0 14px;padding-left:20px;max-width:68ch} li{margin:4px 0}
+.rahmen{background:var(--flaeche);border:1px solid var(--linie);border-radius:10px}
+.breit{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-top:1px solid var(--linie)}
+thead th{border-top:0;color:var(--leise);font-weight:600;font-size:13px}
+tbody th{font-weight:600;width:30%}
+
+/* Skizze der Oberfläche */
+.ui{font-size:14px;line-height:1.45;overflow:hidden}
+.ui .kopf{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:12px 18px;background:var(--tief);border-bottom:1px solid var(--linie)}
+.ui .kopf b{font-size:15px}
+.ui .kopf .rechts{margin-left:auto;display:flex;gap:14px;align-items:center}
+.ui .inhalt{padding:18px;display:grid;gap:22px}
+.ui .agent{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:8px}
+.ui .agent b{font-size:17px}
+.leise{color:var(--leise)}
+.zeile{display:grid;grid-template-columns:minmax(190px,1.5fr) minmax(170px,1.3fr) 168px 92px;gap:12px;align-items:center;padding:11px 14px;border-top:1px solid var(--linie)}
+.zeile:first-child{border-top:0}
+.zeile .name{font-weight:600}
+.kasten{border:1px solid var(--linie);border-radius:8px}
+.punkt::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:7px}
+.gut{color:var(--gut)} .sperre{color:var(--sperre)} .aus{color:var(--leise)}
+.knopf,.wahl{display:inline-block;border:1px solid var(--linie);border-radius:6px;padding:4px 10px;background:var(--flaeche);color:var(--text);white-space:nowrap}
+.wahl::after{content:"▾";margin-left:8px;color:var(--leise)}
+.knopf.zu{opacity:.5}
+.schalter{display:inline-flex;width:38px;height:21px;border-radius:11px;background:var(--gut);padding:2px;justify-content:flex-end;vertical-align:middle;flex:none}
+.schalter i{width:17px;height:17px;border-radius:50%;background:var(--flaeche)}
+.schalter.weg{background:var(--linie);justify-content:flex-start}
+.hinweis{background:var(--sperre-hell);color:var(--sperre);border-radius:6px;padding:3px 9px;font-size:13px}
+.ereignis{display:grid;grid-template-columns:70px 1fr;gap:12px;padding:6px 14px}
+.ui h3{font-size:14px;margin:0 0 8px}
+.unter{font-size:14px;color:var(--leise);margin-top:10px}
+@media (max-width:720px){.zeile{grid-template-columns:1fr 1fr}.ui .kopf .rechts{margin-left:0}}
+
+svg{display:block;width:100%;min-width:720px;height:auto}
+svg text{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;fill:var(--text);font-size:14px}
+svg .k{font-size:12.5px;fill:var(--leise)} svg .f{font-weight:600;font-size:15px}
+pre{margin:0;padding:16px 18px;overflow-x:auto;font:13.5px/1.6 var(--mono)}
+pre .c{color:var(--leise)} pre .s{color:var(--akzent)}
+.fund{padding:16px 18px;border-top:1px solid var(--linie)} .fund:first-child{border-top:0} .fund p:last-child{margin:0}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Fernadapter für USB und GPIO</h1>
+<p class="lead">Ein kleines Programm auf dem Pi reicht USB-Geräte und GPIOs weiter. Ein Dienst auf der VM bindet sie ein, verbindet sie nach Ausfällen neu und zeigt alles im Browser. Der Name <code>steckwerk</code> ist ein Vorschlag.</p>
+
+<h2>So soll die Oberfläche aussehen</h2>
+<div class="rahmen ui">
+  <div class="kopf">
+    <b>steckwerk</b>
+    <span class="punkt gut">1 Agent verbunden</span>
+    <span class="rechts"><span class="punkt sperre">Drucker druckt, Schalten gesperrt</span><span class="knopf">Agent hinzufügen</span></span>
+  </div>
+  <div class="inhalt">
+    <section>
+      <div class="agent"><b>3dp1</b><span class="leise">10.0.0.22, seit 58 Tagen an</span>
+        <span style="margin-left:auto;display:inline-flex;gap:8px;align-items:center">Neue Geräte automatisch <span class="schalter weg"><i></i></span></span></div>
+      <div class="kasten">
+        <div class="zeile">
+          <div><div class="name">CH340 (Drucker)</div><span class="m leise">1a86:7523 an 1-1.3</span></div>
+          <div><span class="punkt gut">verbunden</span><br><span class="m leise">/dev/ttyUSB0</span></div>
+          <div><span class="wahl">Automatisch</span></div>
+          <div><span class="knopf zu">Lösen</span></div>
+        </div>
+        <div class="zeile">
+          <div><div class="name">HD camera</div><span class="m leise">1902:8301 an 1-1.2</span></div>
+          <div><span class="punkt aus">am Pi</span><br><span class="leise">Kamera, hohe Last</span></div>
+          <div><span class="wahl">Nur anzeigen</span></div>
+          <div><span class="knopf">Verbinden</span></div>
+        </div>
+        <div class="zeile">
+          <div class="leise">USB-Hub und Netzwerkchip</div>
+          <div class="leise">gehören dem Pi</div>
+          <div class="leise">immer gesperrt</div><div></div>
+        </div>
+      </div>
+    </section>
+    <section>
+      <h3>Schalter</h3>
+      <div class="kasten">
+        <div class="zeile">
+          <div><div class="name">Drucker-Netzteil</div><span class="m leise">3dp1, GPIO 23, 0 = an</span></div>
+          <div style="display:flex;gap:9px;align-items:center"><span class="schalter"><i></i></span> an</div>
+          <div><span class="hinweis">gesperrt, druckt</span></div>
+          <div><span class="knopf">Bearbeiten</span></div>
+        </div>
+      </div>
+    </section>
+    <section>
+      <h3>Ereignisse</h3>
+      <div class="kasten" style="padding:6px 0">
+        <div class="ereignis"><span class="leise">18:40</span><span>Drucker-Netzteil eingeschaltet, über Fluidd</span></div>
+        <div class="ereignis"><span class="leise">18:31</span><span>CH340 (Drucker) neu verbunden, war 14 s weg</span></div>
+        <div class="ereignis"><span class="leise">18:31</span><span>3dp1 hat keine Verbindung mehr</span></div>
+      </div>
+    </section>
+  </div>
+</div>
+<p class="unter">Skizze mit Beispielwerten. Die Geräte sind die, die heute wirklich am Pi hängen.</p>
+
+<h2>So läuft es</h2>
+<div class="rahmen breit" style="padding:18px">
+<svg viewBox="0 0 900 270" role="img" aria-label="Der Agent auf dem Pi baut zwei Verbindungen zur VM auf: eine für die Steuerung, eine für die USB-Daten.">
+  <defs><marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="var(--akzent)"/></marker></defs>
+  <g fill="var(--tief)" stroke="var(--linie)"><rect x="1" y="1" width="250" height="268" rx="10"/><rect x="560" y="1" width="339" height="268" rx="10"/></g>
+  <text x="18" y="30" class="f">Pi (3dp1)</text><text x="577" y="30" class="f">VM (klippercmd)</text>
+  <g fill="var(--flaeche)" stroke="var(--linie)">
+    <rect x="18" y="56" width="216" height="70" rx="7"/><rect x="18" y="172" width="216" height="70" rx="7"/>
+    <rect x="577" y="56" width="140" height="70" rx="7"/><rect x="577" y="172" width="140" height="70" rx="7"/>
+    <rect x="745" y="56" width="138" height="70" rx="7"/><rect x="745" y="172" width="138" height="70" rx="7"/>
+  </g>
+  <text x="32" y="86" class="f">Agent</text><text x="32" y="108" class="k">findet Geräte, hält GPIOs</text>
+  <text x="32" y="202" class="f">Kernel: usbip-host</text><text x="32" y="224" class="k">Drucker, Testgerät</text>
+  <text x="591" y="86" class="f">Server</text><text x="591" y="108" class="k">Regeln, Sperre</text>
+  <text x="591" y="202" class="f">Kernel: vhci</text><text x="591" y="224" class="k">/dev/ttyUSB0</text>
+  <text x="759" y="86" class="f">Moonraker</text><text x="759" y="108" class="k">Schalter, Zustand</text>
+  <text x="759" y="202" class="f">Klipper</text><text x="759" y="224" class="k">merkt davon nichts</text>
+  <g stroke="var(--akzent)" stroke-width="2" fill="none">
+    <path d="M234 91H573" marker-end="url(#p)"/><path d="M234 207H573" marker-end="url(#p)"/>
+    <path d="M717 91H741" marker-end="url(#p)"/><path d="M717 207H741" marker-end="url(#p)"/>
+  </g>
+  <text x="405" y="80" text-anchor="middle">Steuerung: Connect RPC</text><text x="405" y="112" text-anchor="middle" class="k">Port 7240, verschlüsselt, Token</text>
+  <text x="405" y="196" text-anchor="middle">USB-Daten: USB/IP</text><text x="405" y="228" text-anchor="middle" class="k">Port 7241, einmaliges Ticket</text>
+</svg>
+</div>
+<p style="margin-top:16px">Beide Verbindungen baut der Pi auf. Der Agent öffnet die Datenleitung, weist sich mit einem einmaligen Ticket aus und gibt sie dann an den Kernel ab. Auf der VM geschieht dasselbe. Daraus folgt:</p>
+<ul>
+  <li><b>Kein offener Port am Pi.</b> Port 3240 fällt weg und muss nicht abgeriegelt werden. <code>usbipd</code> bleibt installiert, für den Rückweg.</li>
+  <li><b>Programme dürfen neu starten.</b> Die Datenleitung gehört dem Kernel und läuft weiter.</li>
+  <li><b>Eine tote Leitung fällt nach etwa 10 Sekunden auf</b>, nicht erst nach Stunden.</li>
+</ul>
+<p>Die USB-Daten selbst bleiben unverschlüsselt, wie heute auch.</p>
+
+<div class="rahmen breit">
+<table>
+<thead><tr><th>Was passiert</th><th>Was der Dienst tut</th></tr></thead>
+<tbody>
+<tr><th>Agent oder Server startet neu</th><td>Er findet die laufende Leitung wieder und lässt sie in Ruhe.</td></tr>
+<tr><th>Gerät wird umgesteckt</th><td>Er erkennt es und verbindet es nach deiner Regel neu.</td></tr>
+<tr><th>Netz ist kurz weg</th><td>Die Leitung übersteht wenige Sekunden. Danach verbindet er neu, sobald das Netz da ist.</td></tr>
+<tr><th>Es wird gedruckt oder pausiert</th><td>Lösen und Ausschalten sind gesperrt. Getrennt wird nie von selbst.</td></tr>
+<tr><th>Moonraker antwortet nicht</th><td>Gesperrt. Nur von Hand und mit Rückfrage geht es trotzdem.</td></tr>
+</tbody></table>
+</div>
+<p style="margin-top:14px">Ein laufender Druck ist trotzdem verloren, wenn das Netz länger als etwa 5 Sekunden weg ist. Dann bricht Klipper selbst ab. Danach braucht Klipper auch weiterhin einen Firmware-Neustart in Fluidd.</p>
+
+<h2>Was ich am heutigen Aufbau gefunden habe</h2>
+<div class="rahmen">
+  <div class="fund"><h3>Das Relais könnte bei einem Neustart des Agenten abfallen</h3>
+    <p>Gibt ein Programm einen GPIO frei, schaltet der Kernel des Pi ihn auf Eingang. Das steht so in seinem Quellcode. Über <code>/dev/gpiochip0</code> ginge der Drucker dann vermutlich mitten im Druck aus. (Nachgemessen am 14.12.2026: Auf diesem Pi bleibt der Pegel stehen. Der Agent hält die Leitung trotzdem fest.)</p>
+    <p>Lösung: Der Agent hinterlegt die GPIO-Leitung bei systemd. Dort bleibt sie auch bei Absturz oder Neustart gehalten. Ich teste das zuerst an einem freien GPIO.</p></div>
+  <div class="fund"><h3>Heute gibt es keine Sperre beim Drucken</h3>
+    <p>In Moonraker steht <code>locked_while_printing</code> auf „aus“. Ein Klick in Fluidd schaltet den Drucker also auch während eines Drucks ab. Eine Zeile in <code>moonraker.conf</code> würde das schon jetzt ändern.</p></div>
+  <div class="fund"><h3>Der USB-Chip des Druckers bleibt immer an</h3>
+    <p>Er bekommt seinen Strom offenbar vom Pi. Die Verbindung kann also dauerhaft stehen bleiben, auch wenn der Drucker aus ist.</p></div>
+</div>
+
+<h2>Proto, das Wichtigste</h2>
+<div class="rahmen"><pre><span class="c">// Pi -> VM</span>
+service <span class="s">AgentService</span> {
+  rpc Join(JoinRequest) returns (JoinResponse);      <span class="c">// einmalig: Code gegen Token</span>
+  rpc Session(stream SessionRequest)                 <span class="c">// bleibt offen</span>
+      returns (stream SessionResponse);
+}
+<span class="c">// Agent meldet:      Hello, UsbDevices, GpioLines, CommandResult, Ping</span>
+<span class="c">// Server beauftragt: ExportUsb, ReleaseUsb, ConfigureGpio, SwitchGpio</span>
+
+<span class="c">// Browser -> VM</span>
+service <span class="s">ControlService</span> {
+  rpc Watch(WatchRequest) returns (stream WatchResponse);   <span class="c">// ganzer Zustand, live</span>
+  rpc CreateJoinCode, RemoveAgent
+  rpc SetRule, DeleteRule, SetAutoNew
+  rpc ConnectUsb, DisconnectUsb
+  rpc SetPin, SwitchPin
+}
+
+enum <span class="s">RuleAction</span> { AUTO, SHOW, NEVER }
+<span class="c">// Die genaueste Regel gewinnt: Anschluss + VID:PID, dann VID:PID, dann "alle neuen".</span>
+<span class="c">// Kameras: nur anzeigen, bis du sie selbst einschaltest.</span></pre></div>
+<p class="unter">Hier gekürzt. Das ganze Proto ist geschrieben, und der Code dafür lässt sich mit connect-go 2.2 erzeugen. Ein Probeprogramm für den Pi (ARMv6) ist 8,6 MB groß.</p>
+<p>Moonraker bekommt eigene, einfache Adressen. Die sind nur auf der VM selbst erreichbar.</p>
+
+<h2>VirtualHere als fertige Alternative</h2>
+<div class="rahmen breit">
+<table>
+<thead><tr><th>Dafür</th><th>Dagegen</th></tr></thead>
+<tbody><tr><td>
+Fertig und gepflegt. Es gibt eine eigene Fassung für den Pi 1. Die Lizenz kostet einmalig 49 $ je Server, ein Gerät ist kostenlos. Automatisch verbinden geht je Gerät, je Anschluss oder für alle, also wie in deiner Idee.
+</td><td>
+Zu GPIOs steht auf der Website nichts, Relais, Sperre und Moonraker-Schalter müsstest du also trotzdem bauen. Der Dauerbetrieb des Linux-Clients braucht eine gekaufte Lizenz. Sie hängt fest an einem Pi. Der Quellcode ist nicht offen.
+</td></tr></tbody></table>
+</div>
+<p style="margin-top:14px"><b>Meine Empfehlung: selbst bauen.</b> Das Relais mit Sperre ist die halbe Aufgabe. Ginge es nur um USB, würde ich VirtualHere nehmen.</p>
+
+<h2>Wie ich vorgehe</h2>
+<ul>
+  <li><b>Auf dem Laptop:</b> Programm, Oberfläche, Tests und Anleitung. Die Oberfläche wird SvelteKit 3 und in Docker gebaut, weil Node hier fehlt.</li>
+  <li><b>Probe auf dem Pi, erst nach deinem Ja:</b> neben dem alten Aufbau, mit einem Testgerät und einem freien GPIO. Der Drucker bleibt dabei auf „nie“.</li>
+  <li><b>Umstellung, wieder erst nach deinem Ja:</b> nur wenn der Drucker aus ist.</li>
+  <li><b>Rückweg:</b> neue Dienste aus, <code>usbipd</code> an, alter Block in <code>moonraker.conf</code> zurück. <code>start.sh</code>, <code>stop.sh</code> und Node-RED bleiben liegen.</li>
+</ul>
+<h2>Kameras</h2>
+<p>Auch eine Kamera soll über USB/IP laufen können, das Codieren macht dann die VM. Sie steht zuerst auf „Nur anzeigen“, auch wenn „Neue Geräte automatisch“ an ist. Einschalten kannst du sie je Gerät, mit einem Hinweis auf die Last.</p>
+<p>Der Grund: Die alte Webcam braucht am Pi schon zum Lesen 31 % CPU. Dazu kämen rund 3 MB/s über denselben USB-Bus, an dem der Drucker hängt. Mit Kamera ist USB/IP noch nicht getestet, das mache ich nur nach deinem Ja.</p>
+
+</main>
+</body>
+</html>

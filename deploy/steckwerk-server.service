@@ -1,0 +1,29 @@
+# Auf der VM: /etc/systemd/system/steckwerk-server.service
+[Unit]
+Description=steckwerk Server (USB, GPIO und Weboberfläche)
+Documentation=file:/usr/local/share/steckwerk/anleitung.md
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStartPre=-/sbin/modprobe vhci-hcd
+ExecStart=/usr/local/bin/steckwerk server
+# Einstellungen, z. B. STECKWERK_HOST=klippercmd
+EnvironmentFile=-/etc/default/steckwerk
+Restart=always
+RestartSec=2
+StateDirectory=steckwerk
+StateDirectoryMode=0700
+RuntimeDirectory=steckwerk
+RuntimeDirectoryMode=0700
+# The kernel keeps the USB links while the server is away, so keep the notes
+# about them, too.
+RuntimeDirectoryPreserve=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+[Unit]
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -u /usr/local/bin/guest.py
+ExecStopPost=/bin/systemctl --no-block --force poweroff
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
+
+[Install]
+WantedBy=multi-user.target

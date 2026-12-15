@@ -1,0 +1,14 @@
+# Build output
+/bin/
+/dist/
+/internal/webui/dist/*
+!/internal/webui/dist/.gitkeep
+/webui/build/
+/webui/.svelte-kit/
+node_modules/
+*.exe
+/test/e2e/out/
+# Local settings and secrets
+.env
+.env.*
+.claude/settings.local.json

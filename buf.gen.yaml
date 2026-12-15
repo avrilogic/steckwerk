@@ -1,0 +1,20 @@
+# Generate Go (gen) and TypeScript (webui/src/lib/gen) from proto/: buf generate
+version: v2
+clean: true
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: code.jeanavril.com/jean/steckwerk/gen
+plugins:
+  - local: ["go", "tool", "protoc-gen-go"]
+    out: gen
+    opt: paths=source_relative
+  - local: ["go", "tool", "protoc-gen-connect-go"]
+    out: gen
+    opt: paths=source_relative
+  - local: ["node", "webui/node_modules/@bufbuild/protoc-gen-es/bin/protoc-gen-es"]
+    out: webui/src/lib/gen
+    opt:
+      - target=ts
+      - import_extension=js

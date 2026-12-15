@@ -1,0 +1,33 @@
+# Auf dem Raspberry Pi: /etc/systemd/system/steckwerk-agent.service
+[Unit]
+Description=steckwerk Agent (USB und GPIO)
+Documentation=file:/usr/local/share/steckwerk/anleitung.md
+After=network-online.target
+Wants=network-online.target
+# Never give up, no matter how long the server is away.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStartPre=-/sbin/modprobe usbip-host
+ExecStart=/usr/local/bin/steckwerk agent
+Restart=always
+RestartSec=2
+# systemd holds the GPIO lines while the agent restarts, so that nothing can
+# switch a relay in between.
+FileDescriptorStoreMax=8
+StateDirectory=steckwerk-agent
+StateDirectoryMode=0700
+RuntimeDirectory=steckwerk-agent
+RuntimeDirectoryMode=0700
+# The kernel keeps the USB links while the agent is away, so keep the notes
+# about them, too.
+RuntimeDirectoryPreserve=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
