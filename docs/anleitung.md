@@ -11,6 +11,11 @@ Beispiel: der Pi `3dp1` am Drucker und die VM `klippercmd` mit Klipper.
 | 7242 | Weboberfläche | Passwort, aber HTTP |
 | 7243 | Moonraker | nur auf der VM selbst erreichbar |
 
+Ab 0.3.0 gibt es auf der VM außerdem den Socket `/run/steckwerk/control.sock`. Über ihn
+können Programme von root die Geräte ohne Passwort sehen und bedienen, zum Beispiel der
+Agent von edgegate. Was er kann, steht in [architecture.md](architecture.md#the-control-socket).
+Abschalten: `STECKWERK_CONTROL_SOCKET=` in `/etc/default/steckwerk`.
+
 Der Pi öffnet keinen Anschluss. `usbipd` (3240, ohne jede Anmeldung) wird nicht mehr
 gebraucht.
 
@@ -75,6 +80,31 @@ Beitrittscode.
 
 Lösen und gesperrte Schalter sind gesperrt, solange Moonraker „druckt“ oder
 „pausiert“ meldet. Antwortet Moonraker nicht, fragt die Oberfläche nach.
+
+Druckt ein zweiter Drucker über OctoPrint, muss steckwerk auch dort nachfragen (ab 0.3.0).
+Sonst lässt er sich mitten im Druck lösen. Auf der VM:
+
+1. In OctoPrint einen Benutzer `steckwerk` anlegen, der nur den Status lesen darf, und
+   für ihn einen API-Schlüssel erzeugen.
+2. Den Schlüssel ablegen, ohne dass er im Verlauf der Shell landet:
+
+   ```sh
+   sudo install -m 600 /dev/null /var/lib/steckwerk/octoprint.key
+   sudo tee /var/lib/steckwerk/octoprint.key >/dev/null   # einfügen, Enter, Strg+D
+   ```
+
+3. In `/etc/default/steckwerk`:
+
+   ```sh
+   STECKWERK_OCTOPRINT=http://127.0.0.1:5000
+   STECKWERK_OCTOPRINT_KEY_FILE=/var/lib/steckwerk/octoprint.key
+   ```
+
+4. `sudo systemctl restart steckwerk-server`. Oben steht dann „OctoPrint druckt nicht“.
+
+Ein Druck in OctoPrint sperrt das Lösen aller Geräte. Schalter richten sich weiter nur nach
+Moonraker, sonst ließe sich das Netzteil des anderen Druckers stundenlang nicht
+ausschalten.
 
 `systemctl restart` ist für Agent und Server jederzeit unkritisch, USB und GPIOs
 bleiben stehen. Auch nach `systemctl stop steckwerk-agent` behalten die GPIOs auf `3dp1` ihren
@@ -175,6 +205,8 @@ Ganz entfernen: `/usr/local/bin/steckwerk`, die Dienst-Datei in `/etc/systemd/sy
 - **„anderweitig verbunden“:** Das Gerät hängt noch am alten Weg (`usbip port`).
 - **„GPIO … wird schon benutzt“:** Ein anderes Programm hält ihn, oft `/sys/class/gpio`. Der Agent
   nimmt ihn, sobald er frei ist.
+- **„OctoPrint sagt nicht, ob es druckt“:** Es läuft nicht, oder der Schlüssel fehlt oder darf
+  den Status nicht lesen. Der Grund steht in `journalctl -u steckwerk-server`.
 - **Passwort vergessen:** auf der VM `sudo steckwerk password`.
 - **Pi neu aufgesetzt:** neuer Beitrittscode, gleicher Rechnername. Regeln und Schalter
   bleiben.

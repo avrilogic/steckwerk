@@ -16,7 +16,8 @@
 	}: {
 		agent: Agent;
 		rules: Rule[];
-		locked: boolean;
+		/** Why nothing may be disconnected now, '' if it may. */
+		locked: string;
 		onrename: (device: Device) => void;
 		onremove: () => void;
 	} = $props();
@@ -76,6 +77,14 @@
 					{:else}
 						<span class="dot muted">{t('on the Pi', 'am Pi')}</span>
 						{#if d.problem}<div class="problem">{d.problem}</div>
+						{:else if d.released}
+							<div
+								class="muted"
+								title={t('Stays here until you connect it or plug it in again', 'Bleibt hier, bis du es verbindest oder neu einsteckst')}
+							>
+								{t('disconnected by hand', 'von Hand gelöst')}
+								{since(d.released)}
+							</div>
 						{:else if usb.video}<div class="muted">{t('Camera, high load', 'Kamera, hohe Last')}</div>{/if}
 					{/if}
 				</div>
@@ -89,8 +98,8 @@
 				<div class="act">
 					{#if connected}
 						<button
-							disabled={locked}
-							title={locked ? t('Locked while printing', 'Gesperrt, solange gedruckt wird') : undefined}
+							disabled={!!locked}
+							title={locked || undefined}
 							onclick={() => actions.run((force) => api.disconnectUsb({ agentId: agent.id, busId: usb.busId, force }))}
 							>{t('Disconnect', 'Lösen')}</button
 						>

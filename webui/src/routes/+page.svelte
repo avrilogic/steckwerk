@@ -7,6 +7,7 @@
 	import { actions, live } from '#lib/live.svelte.js';
 	import { clock } from '#lib/format.js';
 	import { noFill } from '#lib/no-fill.js';
+	import { deviceLock, printerLines } from '#lib/printers.js';
 	import { changeFor, choiceOf } from '#lib/rules.js';
 	import { GpioDirection } from '#lib/gen/steckwerk/v1/agent_pb.js';
 	import { PinState, PrinterState, type Agent, type Device, type Pin } from '#lib/gen/steckwerk/v1/control_pb.js';
@@ -22,7 +23,7 @@
 	});
 
 	const s = $derived(live.state);
-	const locked = $derived(s?.printer === PrinterState.BUSY);
+	const pinsLocked = $derived(s?.printer === PrinterState.BUSY);
 	const online = $derived(s?.agents.filter((a) => a.online).length ?? 0);
 
 	let joinCode = $state<{ code: string; expires?: Timestamp } | null>(null);
@@ -82,13 +83,9 @@
 						: t(`${online} of ${s.agents.length} agents connected`, `${online} von ${s.agents.length} Agenten verbunden`)}</span
 				>
 			{/if}
-			{#if s.printer === PrinterState.BUSY}
-				<span class="dot locked">{t('Printer is printing, switching locked', 'Drucker druckt, Schalten gesperrt')}</span>
-			{:else if s.printer === PrinterState.FREE}
-				<span class="dot muted">{t('Printer is not printing', 'Drucker druckt nicht')}</span>
-			{:else if s.printer === PrinterState.UNKNOWN}
-				<span class="dot locked">{t('Moonraker is not responding', 'Moonraker antwortet nicht')}</span>
-			{/if}
+			{#each printerLines(s) as line (line.text)}
+				<span class="dot {line.look}">{line.text}</span>
+			{/each}
 			<span class="right">
 				<span class="lang" role="group" aria-label={t('Language', 'Sprache')}>
 					<button aria-pressed={lang() === 'en'} onclick={() => chooseLang('en')}>EN</button>
@@ -116,7 +113,7 @@
 			<AgentCard
 				{agent}
 				rules={s.rules}
-				{locked}
+				locked={deviceLock(s)}
 				onrename={(device) => (rename = { agent, device, name: device.name })}
 				onremove={() => (removing = agent)}
 			/>
@@ -139,7 +136,7 @@
 						{@const output = pin.config?.direction === GpioDirection.OUTPUT}
 						{@const known = pin.state !== PinState.UNSPECIFIED}
 						{@const on = pin.state === PinState.ON}
-						{@const pinLocked = locked && pin.lockWhilePrinting}
+						{@const pinLocked = pinsLocked && pin.lockWhilePrinting}
 						<div class="pin">
 							<div>
 								<b>{pin.name}</b>

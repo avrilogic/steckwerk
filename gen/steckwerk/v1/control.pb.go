@@ -25,8 +25,8 @@ const (
 type PrinterState int32
 
 const (
-	PrinterState_PRINTER_STATE_UNSPECIFIED PrinterState = 0 // no Moonraker configured: nothing is locked
-	PrinterState_PRINTER_STATE_UNKNOWN     PrinterState = 1 // Moonraker does not answer: locked, force helps
+	PrinterState_PRINTER_STATE_UNSPECIFIED PrinterState = 0 // not configured: nothing is locked
+	PrinterState_PRINTER_STATE_UNKNOWN     PrinterState = 1 // no usable answer: locked, force helps
 	PrinterState_PRINTER_STATE_FREE        PrinterState = 2
 	PrinterState_PRINTER_STATE_BUSY        PrinterState = 3 // printing or paused: locked
 )
@@ -423,10 +423,12 @@ type WatchResponse struct {
 	Agents        []*Agent               `protobuf:"bytes,1,rep,name=agents,proto3" json:"agents,omitempty"`
 	Rules         []*Rule                `protobuf:"bytes,2,rep,name=rules,proto3" json:"rules,omitempty"`
 	Pins          []*Pin                 `protobuf:"bytes,3,rep,name=pins,proto3" json:"pins,omitempty"`
-	Events        []*Event               `protobuf:"bytes,4,rep,name=events,proto3" json:"events,omitempty"` // newest first
-	Printer       PrinterState           `protobuf:"varint,5,opt,name=printer,proto3,enum=steckwerk.v1.PrinterState" json:"printer,omitempty"`
+	Events        []*Event               `protobuf:"bytes,4,rep,name=events,proto3" json:"events,omitempty"`                                   // newest first
+	Printer       PrinterState           `protobuf:"varint,5,opt,name=printer,proto3,enum=steckwerk.v1.PrinterState" json:"printer,omitempty"` // Moonraker
 	Version       string                 `protobuf:"bytes,6,opt,name=version,proto3" json:"version,omitempty"`
-	Language      string                 `protobuf:"bytes,7,opt,name=language,proto3" json:"language,omitempty"` // "en" or "de"
+	Language      string                 `protobuf:"bytes,7,opt,name=language,proto3" json:"language,omitempty"`           // "en" or "de"
+	WebUrl        string                 `protobuf:"bytes,8,opt,name=web_url,json=webUrl,proto3" json:"web_url,omitempty"` // of the web UI; empty if only this machine reaches it
+	Octoprint     PrinterState           `protobuf:"varint,9,opt,name=octoprint,proto3,enum=steckwerk.v1.PrinterState" json:"octoprint,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -508,6 +510,20 @@ func (x *WatchResponse) GetLanguage() string {
 		return x.Language
 	}
 	return ""
+}
+
+func (x *WatchResponse) GetWebUrl() string {
+	if x != nil {
+		return x.WebUrl
+	}
+	return ""
+}
+
+func (x *WatchResponse) GetOctoprint() PrinterState {
+	if x != nil {
+		return x.Octoprint
+	}
+	return PrinterState_PRINTER_STATE_UNSPECIFIED
 }
 
 type Agent struct {
@@ -619,15 +635,18 @@ func (x *Agent) GetLines() []*GpioLine {
 }
 
 type Device struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Usb           *UsbDevice             `protobuf:"bytes,1,opt,name=usb,proto3" json:"usb,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`                                   // from the rule, else a readable default
-	Action        RuleAction             `protobuf:"varint,3,opt,name=action,proto3,enum=steckwerk.v1.RuleAction" json:"action,omitempty"` // what applies to it
-	RuleId        string                 `protobuf:"bytes,4,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`                 // empty: no rule, the default applies
-	Link          LinkState              `protobuf:"varint,5,opt,name=link,proto3,enum=steckwerk.v1.LinkState" json:"link,omitempty"`
-	Since         *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=since,proto3" json:"since,omitempty"`     // of the link
-	Nodes         []string               `protobuf:"bytes,7,rep,name=nodes,proto3" json:"nodes,omitempty"`     // on the server, e.g. "/dev/ttyUSB0"
-	Problem       string                 `protobuf:"bytes,8,opt,name=problem,proto3" json:"problem,omitempty"` // last failure while connecting
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Usb     *UsbDevice             `protobuf:"bytes,1,opt,name=usb,proto3" json:"usb,omitempty"`
+	Name    string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`                                   // from the rule, else a readable default
+	Action  RuleAction             `protobuf:"varint,3,opt,name=action,proto3,enum=steckwerk.v1.RuleAction" json:"action,omitempty"` // what applies to it
+	RuleId  string                 `protobuf:"bytes,4,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`                 // empty: no rule, the default applies
+	Link    LinkState              `protobuf:"varint,5,opt,name=link,proto3,enum=steckwerk.v1.LinkState" json:"link,omitempty"`
+	Since   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=since,proto3" json:"since,omitempty"`     // of the link
+	Nodes   []string               `protobuf:"bytes,7,rep,name=nodes,proto3" json:"nodes,omitempty"`     // on the server, e.g. "/dev/ttyUSB0"
+	Problem string                 `protobuf:"bytes,8,opt,name=problem,proto3" json:"problem,omitempty"` // last failure while connecting
+	// Disconnected by hand, since when: stays away until it is replugged or
+	// connected by hand. Forgotten when the server restarts.
+	Released      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=released,proto3" json:"released,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -716,6 +735,13 @@ func (x *Device) GetProblem() string {
 		return x.Problem
 	}
 	return ""
+}
+
+func (x *Device) GetReleased() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Released
+	}
+	return nil
 }
 
 // The most specific rule wins: VID:PID at one port, then VID:PID anywhere,
@@ -1952,7 +1978,7 @@ const file_steckwerk_v1_control_proto_rawDesc = "" +
 	"\rLoginResponse\"\x0f\n" +
 	"\rLogoutRequest\"\x10\n" +
 	"\x0eLogoutResponse\"\x0e\n" +
-	"\fWatchRequest\"\xa6\x02\n" +
+	"\fWatchRequest\"\xf9\x02\n" +
 	"\rWatchResponse\x12+\n" +
 	"\x06agents\x18\x01 \x03(\v2\x13.steckwerk.v1.AgentR\x06agents\x12(\n" +
 	"\x05rules\x18\x02 \x03(\v2\x12.steckwerk.v1.RuleR\x05rules\x12%\n" +
@@ -1960,7 +1986,9 @@ const file_steckwerk_v1_control_proto_rawDesc = "" +
 	"\x06events\x18\x04 \x03(\v2\x13.steckwerk.v1.EventR\x06events\x124\n" +
 	"\aprinter\x18\x05 \x01(\x0e2\x1a.steckwerk.v1.PrinterStateR\aprinter\x12\x18\n" +
 	"\aversion\x18\x06 \x01(\tR\aversion\x12\x1a\n" +
-	"\blanguage\x18\a \x01(\tR\blanguage\"\xb3\x02\n" +
+	"\blanguage\x18\a \x01(\tR\blanguage\x12\x17\n" +
+	"\aweb_url\x18\b \x01(\tR\x06webUrl\x128\n" +
+	"\toctoprint\x18\t \x01(\x0e2\x1a.steckwerk.v1.PrinterStateR\toctoprint\"\xb3\x02\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -1970,7 +1998,7 @@ const file_steckwerk_v1_control_proto_rawDesc = "" +
 	"\x05hello\x18\x06 \x01(\v2\x13.steckwerk.v1.HelloR\x05hello\x12\x19\n" +
 	"\bauto_new\x18\a \x01(\bR\aautoNew\x12.\n" +
 	"\adevices\x18\b \x03(\v2\x14.steckwerk.v1.DeviceR\adevices\x12,\n" +
-	"\x05lines\x18\t \x03(\v2\x16.steckwerk.v1.GpioLineR\x05lines\"\xa1\x02\n" +
+	"\x05lines\x18\t \x03(\v2\x16.steckwerk.v1.GpioLineR\x05lines\"\xd9\x02\n" +
 	"\x06Device\x12)\n" +
 	"\x03usb\x18\x01 \x01(\v2\x17.steckwerk.v1.UsbDeviceR\x03usb\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x120\n" +
@@ -1979,7 +2007,8 @@ const file_steckwerk_v1_control_proto_rawDesc = "" +
 	"\x04link\x18\x05 \x01(\x0e2\x17.steckwerk.v1.LinkStateR\x04link\x120\n" +
 	"\x05since\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x14\n" +
 	"\x05nodes\x18\a \x03(\tR\x05nodes\x12\x18\n" +
-	"\aproblem\x18\b \x01(\tR\aproblem\"\xca\x01\n" +
+	"\aproblem\x18\b \x01(\tR\aproblem\x126\n" +
+	"\breleased\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\breleased\"\xca\x01\n" +
 	"\x04Rule\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12\x1b\n" +
@@ -2151,57 +2180,59 @@ var file_steckwerk_v1_control_proto_depIdxs = []int32{
 	13, // 2: steckwerk.v1.WatchResponse.pins:type_name -> steckwerk.v1.Pin
 	14, // 3: steckwerk.v1.WatchResponse.events:type_name -> steckwerk.v1.Event
 	0,  // 4: steckwerk.v1.WatchResponse.printer:type_name -> steckwerk.v1.PrinterState
-	37, // 5: steckwerk.v1.Agent.since:type_name -> google.protobuf.Timestamp
-	38, // 6: steckwerk.v1.Agent.hello:type_name -> steckwerk.v1.Hello
-	11, // 7: steckwerk.v1.Agent.devices:type_name -> steckwerk.v1.Device
-	39, // 8: steckwerk.v1.Agent.lines:type_name -> steckwerk.v1.GpioLine
-	40, // 9: steckwerk.v1.Device.usb:type_name -> steckwerk.v1.UsbDevice
-	2,  // 10: steckwerk.v1.Device.action:type_name -> steckwerk.v1.RuleAction
-	1,  // 11: steckwerk.v1.Device.link:type_name -> steckwerk.v1.LinkState
-	37, // 12: steckwerk.v1.Device.since:type_name -> google.protobuf.Timestamp
-	2,  // 13: steckwerk.v1.Rule.action:type_name -> steckwerk.v1.RuleAction
-	41, // 14: steckwerk.v1.Pin.config:type_name -> steckwerk.v1.GpioConfig
-	3,  // 15: steckwerk.v1.Pin.state:type_name -> steckwerk.v1.PinState
-	37, // 16: steckwerk.v1.Event.time:type_name -> google.protobuf.Timestamp
-	37, // 17: steckwerk.v1.CreateJoinCodeResponse.expires:type_name -> google.protobuf.Timestamp
-	12, // 18: steckwerk.v1.SetRuleRequest.rule:type_name -> steckwerk.v1.Rule
-	12, // 19: steckwerk.v1.SetRuleResponse.rule:type_name -> steckwerk.v1.Rule
-	13, // 20: steckwerk.v1.SetPinRequest.pin:type_name -> steckwerk.v1.Pin
-	13, // 21: steckwerk.v1.SetPinResponse.pin:type_name -> steckwerk.v1.Pin
-	13, // 22: steckwerk.v1.SwitchPinResponse.pin:type_name -> steckwerk.v1.Pin
-	4,  // 23: steckwerk.v1.ControlService.Login:input_type -> steckwerk.v1.LoginRequest
-	6,  // 24: steckwerk.v1.ControlService.Logout:input_type -> steckwerk.v1.LogoutRequest
-	8,  // 25: steckwerk.v1.ControlService.Watch:input_type -> steckwerk.v1.WatchRequest
-	15, // 26: steckwerk.v1.ControlService.CreateJoinCode:input_type -> steckwerk.v1.CreateJoinCodeRequest
-	17, // 27: steckwerk.v1.ControlService.RemoveAgent:input_type -> steckwerk.v1.RemoveAgentRequest
-	19, // 28: steckwerk.v1.ControlService.SetAutoNew:input_type -> steckwerk.v1.SetAutoNewRequest
-	21, // 29: steckwerk.v1.ControlService.SetRule:input_type -> steckwerk.v1.SetRuleRequest
-	23, // 30: steckwerk.v1.ControlService.DeleteRule:input_type -> steckwerk.v1.DeleteRuleRequest
-	25, // 31: steckwerk.v1.ControlService.ConnectUsb:input_type -> steckwerk.v1.ConnectUsbRequest
-	27, // 32: steckwerk.v1.ControlService.DisconnectUsb:input_type -> steckwerk.v1.DisconnectUsbRequest
-	29, // 33: steckwerk.v1.ControlService.SetPin:input_type -> steckwerk.v1.SetPinRequest
-	31, // 34: steckwerk.v1.ControlService.DeletePin:input_type -> steckwerk.v1.DeletePinRequest
-	33, // 35: steckwerk.v1.ControlService.SwitchPin:input_type -> steckwerk.v1.SwitchPinRequest
-	35, // 36: steckwerk.v1.ControlService.SetLanguage:input_type -> steckwerk.v1.SetLanguageRequest
-	5,  // 37: steckwerk.v1.ControlService.Login:output_type -> steckwerk.v1.LoginResponse
-	7,  // 38: steckwerk.v1.ControlService.Logout:output_type -> steckwerk.v1.LogoutResponse
-	9,  // 39: steckwerk.v1.ControlService.Watch:output_type -> steckwerk.v1.WatchResponse
-	16, // 40: steckwerk.v1.ControlService.CreateJoinCode:output_type -> steckwerk.v1.CreateJoinCodeResponse
-	18, // 41: steckwerk.v1.ControlService.RemoveAgent:output_type -> steckwerk.v1.RemoveAgentResponse
-	20, // 42: steckwerk.v1.ControlService.SetAutoNew:output_type -> steckwerk.v1.SetAutoNewResponse
-	22, // 43: steckwerk.v1.ControlService.SetRule:output_type -> steckwerk.v1.SetRuleResponse
-	24, // 44: steckwerk.v1.ControlService.DeleteRule:output_type -> steckwerk.v1.DeleteRuleResponse
-	26, // 45: steckwerk.v1.ControlService.ConnectUsb:output_type -> steckwerk.v1.ConnectUsbResponse
-	28, // 46: steckwerk.v1.ControlService.DisconnectUsb:output_type -> steckwerk.v1.DisconnectUsbResponse
-	30, // 47: steckwerk.v1.ControlService.SetPin:output_type -> steckwerk.v1.SetPinResponse
-	32, // 48: steckwerk.v1.ControlService.DeletePin:output_type -> steckwerk.v1.DeletePinResponse
-	34, // 49: steckwerk.v1.ControlService.SwitchPin:output_type -> steckwerk.v1.SwitchPinResponse
-	36, // 50: steckwerk.v1.ControlService.SetLanguage:output_type -> steckwerk.v1.SetLanguageResponse
-	37, // [37:51] is the sub-list for method output_type
-	23, // [23:37] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	0,  // 5: steckwerk.v1.WatchResponse.octoprint:type_name -> steckwerk.v1.PrinterState
+	37, // 6: steckwerk.v1.Agent.since:type_name -> google.protobuf.Timestamp
+	38, // 7: steckwerk.v1.Agent.hello:type_name -> steckwerk.v1.Hello
+	11, // 8: steckwerk.v1.Agent.devices:type_name -> steckwerk.v1.Device
+	39, // 9: steckwerk.v1.Agent.lines:type_name -> steckwerk.v1.GpioLine
+	40, // 10: steckwerk.v1.Device.usb:type_name -> steckwerk.v1.UsbDevice
+	2,  // 11: steckwerk.v1.Device.action:type_name -> steckwerk.v1.RuleAction
+	1,  // 12: steckwerk.v1.Device.link:type_name -> steckwerk.v1.LinkState
+	37, // 13: steckwerk.v1.Device.since:type_name -> google.protobuf.Timestamp
+	37, // 14: steckwerk.v1.Device.released:type_name -> google.protobuf.Timestamp
+	2,  // 15: steckwerk.v1.Rule.action:type_name -> steckwerk.v1.RuleAction
+	41, // 16: steckwerk.v1.Pin.config:type_name -> steckwerk.v1.GpioConfig
+	3,  // 17: steckwerk.v1.Pin.state:type_name -> steckwerk.v1.PinState
+	37, // 18: steckwerk.v1.Event.time:type_name -> google.protobuf.Timestamp
+	37, // 19: steckwerk.v1.CreateJoinCodeResponse.expires:type_name -> google.protobuf.Timestamp
+	12, // 20: steckwerk.v1.SetRuleRequest.rule:type_name -> steckwerk.v1.Rule
+	12, // 21: steckwerk.v1.SetRuleResponse.rule:type_name -> steckwerk.v1.Rule
+	13, // 22: steckwerk.v1.SetPinRequest.pin:type_name -> steckwerk.v1.Pin
+	13, // 23: steckwerk.v1.SetPinResponse.pin:type_name -> steckwerk.v1.Pin
+	13, // 24: steckwerk.v1.SwitchPinResponse.pin:type_name -> steckwerk.v1.Pin
+	4,  // 25: steckwerk.v1.ControlService.Login:input_type -> steckwerk.v1.LoginRequest
+	6,  // 26: steckwerk.v1.ControlService.Logout:input_type -> steckwerk.v1.LogoutRequest
+	8,  // 27: steckwerk.v1.ControlService.Watch:input_type -> steckwerk.v1.WatchRequest
+	15, // 28: steckwerk.v1.ControlService.CreateJoinCode:input_type -> steckwerk.v1.CreateJoinCodeRequest
+	17, // 29: steckwerk.v1.ControlService.RemoveAgent:input_type -> steckwerk.v1.RemoveAgentRequest
+	19, // 30: steckwerk.v1.ControlService.SetAutoNew:input_type -> steckwerk.v1.SetAutoNewRequest
+	21, // 31: steckwerk.v1.ControlService.SetRule:input_type -> steckwerk.v1.SetRuleRequest
+	23, // 32: steckwerk.v1.ControlService.DeleteRule:input_type -> steckwerk.v1.DeleteRuleRequest
+	25, // 33: steckwerk.v1.ControlService.ConnectUsb:input_type -> steckwerk.v1.ConnectUsbRequest
+	27, // 34: steckwerk.v1.ControlService.DisconnectUsb:input_type -> steckwerk.v1.DisconnectUsbRequest
+	29, // 35: steckwerk.v1.ControlService.SetPin:input_type -> steckwerk.v1.SetPinRequest
+	31, // 36: steckwerk.v1.ControlService.DeletePin:input_type -> steckwerk.v1.DeletePinRequest
+	33, // 37: steckwerk.v1.ControlService.SwitchPin:input_type -> steckwerk.v1.SwitchPinRequest
+	35, // 38: steckwerk.v1.ControlService.SetLanguage:input_type -> steckwerk.v1.SetLanguageRequest
+	5,  // 39: steckwerk.v1.ControlService.Login:output_type -> steckwerk.v1.LoginResponse
+	7,  // 40: steckwerk.v1.ControlService.Logout:output_type -> steckwerk.v1.LogoutResponse
+	9,  // 41: steckwerk.v1.ControlService.Watch:output_type -> steckwerk.v1.WatchResponse
+	16, // 42: steckwerk.v1.ControlService.CreateJoinCode:output_type -> steckwerk.v1.CreateJoinCodeResponse
+	18, // 43: steckwerk.v1.ControlService.RemoveAgent:output_type -> steckwerk.v1.RemoveAgentResponse
+	20, // 44: steckwerk.v1.ControlService.SetAutoNew:output_type -> steckwerk.v1.SetAutoNewResponse
+	22, // 45: steckwerk.v1.ControlService.SetRule:output_type -> steckwerk.v1.SetRuleResponse
+	24, // 46: steckwerk.v1.ControlService.DeleteRule:output_type -> steckwerk.v1.DeleteRuleResponse
+	26, // 47: steckwerk.v1.ControlService.ConnectUsb:output_type -> steckwerk.v1.ConnectUsbResponse
+	28, // 48: steckwerk.v1.ControlService.DisconnectUsb:output_type -> steckwerk.v1.DisconnectUsbResponse
+	30, // 49: steckwerk.v1.ControlService.SetPin:output_type -> steckwerk.v1.SetPinResponse
+	32, // 50: steckwerk.v1.ControlService.DeletePin:output_type -> steckwerk.v1.DeletePinResponse
+	34, // 51: steckwerk.v1.ControlService.SwitchPin:output_type -> steckwerk.v1.SwitchPinResponse
+	36, // 52: steckwerk.v1.ControlService.SetLanguage:output_type -> steckwerk.v1.SetLanguageResponse
+	39, // [39:53] is the sub-list for method output_type
+	25, // [25:39] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_steckwerk_v1_control_proto_init() }

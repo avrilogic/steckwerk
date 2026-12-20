@@ -9,7 +9,8 @@ pictures come from the demo with a made-up Raspberry Pi (see the README).
 ![Overview with one Pi, three devices, two switches and the events](images/overview.png)
 
 The bar at the top says how many agents are connected (**1 of 1 agent
-connected**) and what Moonraker reports (**Printer is not printing**). **EN** and
+connected**) and what Moonraker reports (**Printer is not printing**). If the
+server also asks an OctoPrint, both are named. **EN** and
 **DE** switch the language between English and German, for everybody and for
 the messages of server and agents too. **Add agent** adds a Pi, **Sign out**
 signs out.
@@ -47,7 +48,8 @@ serial number and share one ID, so a printer and a NodeMCU look the same to
 the Pi.
 
 **Disconnect** gives a device back to the Pi. It stays there until somebody
-clicks **Connect** or plugs it in again, whatever its rule says.
+clicks **Connect** or plugs it in again, whatever its rule says, and the row says
+**disconnected by hand** and since when. Only a restart of the server forgets it.
 
 ## Switches
 
@@ -82,7 +84,12 @@ printing, switching locked**. **Disconnect** is greyed out, and every switch
 with the lock option shows **locked, printing**. Moonraker refuses its own
 power button then as well, if `locked_while_printing` is set.
 
-When Moonraker does not answer, steckwerk treats that as printing. A click on a
+A print in OctoPrint (**OctoPrint is printing, disconnecting locked**) greys out
+**Disconnect** for every device. Switches stay usable then: they follow Moonraker
+alone.
+
+When Moonraker does not answer, steckwerk treats that as printing. The same goes
+for disconnecting when OctoPrint does not tell its state. A click on a
 locked control then asks **Proceed anyway?** and goes ahead only on **Proceed
 anyway**.
 
@@ -106,7 +113,8 @@ code, and with the same host name it keeps its rules and switches.
 
 **Events** lists what happened since the server started: agents coming
 and going, devices connected and released, switches changed, and from where
-(the web interface or Moonraker). Problems are red.
+(nothing for the web interface, else **via Moonraker** or the name of another
+program on the VM). Problems are red.
 
 ## Dark mode
 

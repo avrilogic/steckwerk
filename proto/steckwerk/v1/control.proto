@@ -7,8 +7,12 @@ import "steckwerk/v1/agent.proto";
 // Web UI -> server. Everything but Login needs the session cookie.
 //
 // Calls that cut a USB link or switch a locked pin answer with
-// FAILED_PRECONDITION while a print runs, and with ABORTED when Moonraker does
-// not answer; only the latter can be overridden with force.
+// FAILED_PRECONDITION while a print runs, and with ABORTED when it cannot be
+// told whether one runs; only the latter can be overridden with force. A pin
+// follows Moonraker, a USB link Moonraker and OctoPrint.
+//
+// Programs of root on the same machine may make some of these calls without a
+// login, see internal/server/socket.go.
 service ControlService {
   rpc Login(LoginRequest) returns (LoginResponse);
   rpc Logout(LogoutRequest) returns (LogoutResponse);
@@ -45,14 +49,16 @@ message WatchResponse {
   repeated Rule rules = 2;
   repeated Pin pins = 3;
   repeated Event events = 4; // newest first
-  PrinterState printer = 5;
+  PrinterState printer = 5; // Moonraker
   string version = 6;
   string language = 7; // "en" or "de"
+  string web_url = 8; // of the web UI; empty if only this machine reaches it
+  PrinterState octoprint = 9;
 }
 
 enum PrinterState {
-  PRINTER_STATE_UNSPECIFIED = 0; // no Moonraker configured: nothing is locked
-  PRINTER_STATE_UNKNOWN = 1; // Moonraker does not answer: locked, force helps
+  PRINTER_STATE_UNSPECIFIED = 0; // not configured: nothing is locked
+  PRINTER_STATE_UNKNOWN = 1; // no usable answer: locked, force helps
   PRINTER_STATE_FREE = 2;
   PRINTER_STATE_BUSY = 3; // printing or paused: locked
 }
@@ -78,6 +84,9 @@ message Device {
   google.protobuf.Timestamp since = 6; // of the link
   repeated string nodes = 7; // on the server, e.g. "/dev/ttyUSB0"
   string problem = 8; // last failure while connecting
+  // Disconnected by hand, since when: stays away until it is replugged or
+  // connected by hand. Forgotten when the server restarts.
+  google.protobuf.Timestamp released = 9;
 }
 
 enum LinkState {

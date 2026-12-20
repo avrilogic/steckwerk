@@ -15,7 +15,11 @@ am Verhalten ändert, zieht sie mit.
 - **Eine bestehende USB-Verbindung nie ohne Grund anfassen.** Bricht sie beim
   Drucken ab, ist der Druck verloren. Der Server verbindet nur; getrennt wird
   ausschließlich auf Knopfdruck und nie während eines Drucks.
-- Was trennt oder schaltet, geht durch `core.guard` (fragt Moonraker frisch).
+- Was trennt, geht durch `core.guardLink` (fragt Moonraker und OctoPrint frisch), was
+  schaltet, durch `core.guardPin` (nur Moonraker, sonst bliebe dessen Drucker an,
+  solange der andere druckt).
+- Über den Control-Socket (`socket.go`) geht nur, was in `socketCalls` steht. Dort gibt
+  es kein Passwort, also nichts zum Verwalten aufnehmen.
 - Auf `3dp1` und `klippercmd` nichts ohne Jeans Ja ändern und nie während eines
   Drucks. Keine Zugänge ins Repo.
 
@@ -24,7 +28,7 @@ am Verhalten ändert, zieht sie mit.
 Es braucht nur Docker:
 
 ```sh
-docker build --target dist -o dist --build-arg VERSION=0.1.0 .   # dist/steckwerk-amd64, -armv6
+docker build --target dist -o dist --build-arg VERSION=0.3.0 .   # dist/steckwerk-amd64, -armv6
 docker build --target dev -t steckwerk-dev .                     # Go, Node und buf
 docker run --rm -v "$PWD:/src" steckwerk-dev go test -race ./...
 docker run --rm -v "$PWD:/src" steckwerk-dev sh -c 'buf lint && buf generate'
@@ -42,7 +46,10 @@ docker run --rm -p 127.0.0.1:7242:7242 -e STECKWERK_DEMO=:7242 -v "$PWD:/src" st
   go test -run TestDemo -timeout 0 ./internal/server
 ```
 
-`/demo/printing`, `/demo/standby` und `/demo/down` stellen den Drucker um.
+`/demo/printing`, `/demo/standby` und `/demo/down` stellen den Drucker um,
+`/demo/octoprint/printing`, `…/ready` und `…/down` den an OctoPrint,
+`/demo/replug/1-1.3` steckt ein Gerät neu ein. Mit `STECKWERK_DEMO_SOCKET=<Pfad>` gibt es
+auch den Control-Socket.
 
 Bilder für README und Handbuch neu machen, während die Demo läuft (braucht Chrome oder
 Edge; unter Windows aus PowerShell starten, aus Git Bash startet Edge nicht):
@@ -65,11 +72,11 @@ docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/deploy:/deploy:ro" steckwerk-e2
 | --- | --- |
 | `proto/` | Schnittstellen: `agent.proto` (Agent und Server), `control.proto` (Weboberfläche) |
 | `internal/agent` | Rolle auf dem Pi |
-| `internal/server` | Rolle auf der VM: `core.go` hält die Geräte verbunden, `control.go` bedient die Oberfläche |
+| `internal/server` | Rolle auf der VM: `core.go` hält die Geräte verbunden, `control.go` bedient die Oberfläche, `socket.go` Programme auf der VM |
 | `internal/usb`, `internal/vhci` | USB/IP über sysfs, Pi-Seite und VM-Seite |
 | `internal/datalink` | TCP-Verbindung für USB-Daten, wird nach der Anmeldung dem Kernel übergeben |
 | `internal/gpio`, `internal/sd` | GPIO-Zeichengerät, systemd hält die Leitungen beim Neustart |
-| `internal/printer` | fragt Moonraker, ob gedruckt wird |
+| `internal/printer` | fragt Moonraker und OctoPrint, ob gedruckt wird |
 | `scripts/screenshots` | Bilder in `docs/images` aus der Demo, eigenes `go.mod` (chromedp) |
 
 ## Stolperfallen

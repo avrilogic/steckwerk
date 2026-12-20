@@ -65,7 +65,7 @@ func (l *link) key() devKey { return devKey{l.AgentID, l.BusID} }
 type attempt struct {
 	devID   uint32
 	running bool
-	hold    bool // taken off by hand: leave it until it is replugged
+	held    time.Time // since when taken off by hand: leave it until it is replugged
 	fails   int
 	next    time.Time
 	problem string
@@ -98,6 +98,8 @@ type core struct {
 	log      *slog.Logger
 	vhci     controller
 	printer  *printer.Monitor
+	octo     *printer.OctoPrint
+	webURL   string // for whoever asks through the socket
 	stateDir string
 	runDir   string
 	dataPort uint32
@@ -114,6 +116,8 @@ type core struct {
 	events   []logEntry          // newest first
 	nodes    map[int][]string    // by port
 	prState  printer.State
+	ocState  printer.State
+	ocErr    string // why it is unknown, as last logged
 	vhciErr  string
 	watchers map[chan struct{}]struct{}
 
@@ -122,12 +126,15 @@ type core struct {
 	stopped bool // no new background work
 }
 
-func newCore(log *slog.Logger, ctl controller, mon *printer.Monitor, stateDir, runDir string, dataPort uint32) (*core, error) {
+func newCore(log *slog.Logger, ctl controller, mon *printer.Monitor, octo *printer.OctoPrint, stateDir, runDir string, dataPort uint32) (*core, error) {
 	c := &core{
-		log: log, vhci: ctl, printer: mon, stateDir: stateDir, runDir: runDir, dataPort: dataPort,
+		log: log, vhci: ctl, printer: mon, octo: octo, stateDir: stateDir, runDir: runDir, dataPort: dataPort,
 		agents: map[string]*agentState{}, links: map[int]*link{}, attempts: map[devKey]*attempt{},
 		pending: map[string]*pending{}, nodes: map[int][]string{}, watchers: map[chan struct{}]struct{}{},
 		kick: make(chan struct{}, 1), prState: printer.Unknown, graceDead: 5 * time.Second,
+	}
+	if octo.Configured() {
+		c.ocState = printer.Unknown
 	}
 	if err := identity.ReadJSON(filepath.Join(stateDir, "state.json"), &c.st); err != nil {
 		return nil, err
@@ -329,7 +336,7 @@ func (c *core) dropEnded(used map[int]vhci.Port) {
 		delete(c.links, n)
 		a := c.attemptFor(l.key(), l.DevID)
 		c.saveLinks()
-		if !a.hold {
+		if a.held.IsZero() {
 			a.lost = time.Now()
 			c.event(true, l10n.F("%s lost its link", "%s hat die Verbindung verloren", l.Name))
 		}
@@ -386,7 +393,7 @@ func (c *core) due(k devKey, d *v1.UsbDevice, used map[int]vhci.Port) bool {
 		return false
 	}
 	a := c.attemptFor(k, d.GetDevId())
-	if a.running || a.hold || time.Now().Before(a.next) {
+	if a.running || !a.held.IsZero() || time.Now().Before(a.next) {
 		return false
 	}
 	if d.GetState() != v1.UsbState_USB_STATE_IN_USE {
@@ -522,16 +529,31 @@ func (c *core) arrived(linkID string, conn *net.TCPConn) {
 
 // --- the guard ---------------------------------------------------------------
 
-// guard refuses to cut anything while a print runs. It asks Moonraker now, the
-// last known state may be old.
-func (c *core) guard(ctx context.Context, force bool) error {
-	switch c.checkPrinter(ctx) {
-	case printer.Busy:
+// guardPin refuses to switch a locked pin while a print runs. It asks Moonraker
+// now, the last known state may be old. OctoPrint is not asked: pins belong to
+// Moonraker's printer, and a long print elsewhere must not keep it switched on.
+func (c *core) guardPin(ctx context.Context, force bool) error {
+	return refuse(force, c.checkPrinter(ctx), printer.None)
+}
+
+// guardLink refuses to cut a USB link while any printer prints.
+func (c *core) guardLink(ctx context.Context, force bool) error {
+	octo := make(chan printer.State, 1)
+	go func() { octo <- c.checkOctoPrint(ctx) }()
+	moon := c.checkPrinter(ctx)
+	return refuse(force, moon, <-octo)
+}
+
+func refuse(force bool, moonraker, octoprint printer.State) error {
+	switch {
+	case moonraker == printer.Busy || octoprint == printer.Busy:
 		return connect.NewError(connect.CodeFailedPrecondition, l10n.T("A print is running. This is locked until it ends.", "Es wird gerade gedruckt. Bis zum Ende ist das gesperrt."))
-	case printer.Unknown:
-		if !force {
-			return connect.NewError(connect.CodeAborted, l10n.T("Moonraker does not answer, so a print might be running.", "Moonraker antwortet nicht. Es könnte also gerade gedruckt werden."))
-		}
+	case force:
+		return nil
+	case moonraker == printer.Unknown:
+		return connect.NewError(connect.CodeAborted, l10n.T("Moonraker does not answer, so a print might be running.", "Moonraker antwortet nicht. Es könnte also gerade gedruckt werden."))
+	case octoprint == printer.Unknown:
+		return connect.NewError(connect.CodeAborted, l10n.T("OctoPrint does not say whether it is printing, so a print might be running.", "OctoPrint sagt nicht, ob es druckt. Es könnte also gerade gedruckt werden."))
 	}
 	return nil
 }
@@ -545,6 +567,41 @@ func (c *core) checkPrinter(ctx context.Context) printer.State {
 		c.changed()
 	}
 	return s
+}
+
+func (c *core) checkOctoPrint(ctx context.Context) printer.State {
+	s, err := c.octo.Check(ctx)
+	if ctx.Err() != nil {
+		return s // given up, this says nothing about OctoPrint
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s != c.ocState {
+		c.ocState = s
+		c.changed()
+	}
+	why := ""
+	if err != nil {
+		why = err.Error()
+	}
+	if why != c.ocErr {
+		c.ocErr = why
+		if why != "" {
+			c.log.Warn("OctoPrint does not tell its state", "err", why)
+		}
+	}
+	return s
+}
+
+func (c *core) watchOctoPrint(ctx context.Context) {
+	for c.octo.Configured() {
+		c.checkOctoPrint(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(2 * time.Second):
+		}
+	}
 }
 
 func (c *core) watchPrinter(ctx context.Context) {
@@ -582,7 +639,10 @@ func (c *core) tellMoonraker(ctx context.Context, told map[string]v1.PinState) {
 func (c *core) snapshot() *v1.WatchResponse {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := &v1.WatchResponse{Printer: v1.PrinterState(c.prState), Version: version.Version, Language: l10n.Get()}
+	out := &v1.WatchResponse{
+		Printer: v1.PrinterState(c.prState), Octoprint: v1.PrinterState(c.ocState),
+		Version: version.Version, Language: l10n.Get(), WebUrl: c.webURL,
+	}
 	for _, e := range c.events {
 		out.Events = append(out.Events, &v1.Event{Time: timestamppb.New(e.time), Text: e.text.String(), Problem: e.problem})
 	}
@@ -620,6 +680,9 @@ func (c *core) deviceProto(agentID string, d *v1.UsbDevice) *v1.Device {
 	}
 	if a := c.attempts[k]; a != nil && a.devID == d.GetDevId() {
 		out.Problem = a.problem
+		if !a.held.IsZero() {
+			out.Released = timestamppb.New(a.held)
+		}
 		if a.running {
 			out.Link = v1.LinkState_LINK_STATE_CONNECTING
 			return out

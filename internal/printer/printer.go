@@ -1,4 +1,4 @@
-// Package printer asks Moonraker whether a print is running.
+// Package printer asks Moonraker and OctoPrint whether a print is running.
 package printer
 
 import (
@@ -16,8 +16,8 @@ import (
 type State int
 
 const (
-	None    State = iota // no Moonraker configured
-	Unknown              // Moonraker does not answer
+	None    State = iota // not configured
+	Unknown              // no usable answer
 	Free
 	Busy // printing or paused
 )

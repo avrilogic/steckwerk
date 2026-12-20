@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	v1 "code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1"
 )
 
@@ -15,12 +17,16 @@ import (
 // on the UI. The password is demo-demo. It only runs when asked to:
 //
 //	STECKWERK_DEMO=:7242 go test -run TestDemo -timeout 0 ./internal/server
+//
+// With STECKWERK_DEMO_SOCKET=<path> it also serves the control socket there.
 func TestDemo(t *testing.T) {
 	addr := os.Getenv("STECKWERK_DEMO")
 	if addr == "" {
 		t.Skip("STECKWERK_DEMO is not set")
 	}
-	r := newRig(t)
+	r := &rig{t: t, vhci: newVHCI(), moonraker: newMoonraker(t), octoprint: newOctoPrint(t), stateDir: t.TempDir(), runDir: t.TempDir()}
+	r.start()
+	r.c.webURL = Config{WebAddr: addr, PublicHost: "localhost"}.webURL()
 	if err := SetPassword(r.stateDir, "demo-demo"); err != nil {
 		t.Fatal(err)
 	}
@@ -63,9 +69,30 @@ func TestDemo(t *testing.T) {
 		}
 	}
 	go r.c.watchPrinter(t.Context())
-	// GET /demo/printing, /demo/standby, /demo/down set the printer's state.
+	go r.c.watchOctoPrint(t.Context())
+	if path := os.Getenv("STECKWERK_DEMO_SOCKET"); path != "" {
+		l, err := listenControl(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() { t.Error(http.Serve(l, r.c.socketHandler())) }()
+	}
+	// GET /demo/printing, /demo/standby, /demo/down set the state of Moonraker's
+	// printer; /demo/octoprint/printing, …/ready, …/down that of OctoPrint's.
 	mux := http.NewServeMux()
 	mux.HandleFunc("/demo/{state}", func(_ http.ResponseWriter, q *http.Request) { r.moonraker.state.Store(q.PathValue("state")) })
+	mux.HandleFunc("/demo/octoprint/{state}", func(_ http.ResponseWriter, q *http.Request) { r.octoprint.state.Store(q.PathValue("state")) })
+	// GET /demo/replug/1-1.3 unplugs that device and plugs it in again.
+	mux.HandleFunc("/demo/replug/{bus}", func(_ http.ResponseWriter, q *http.Request) {
+		a.update(func() {
+			for i, d := range a.devices {
+				if d.GetBusId() == q.PathValue("bus") {
+					a.devices[i] = proto.Clone(d).(*v1.UsbDevice)
+					a.devices[i].DevId += 100
+				}
+			}
+		})
+	})
 	mux.Handle("/", r.c.webHandler(&auth{dir: r.stateDir, now: time.Now}, func() (string, time.Time, error) {
 		return createJoinCode(r.stateDir, r.agentsURL, r.finger)
 	}))

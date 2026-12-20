@@ -31,14 +31,17 @@ import (
 
 // Config is everything the server needs to run.
 type Config struct {
-	StateDir   string // survives reboots: agents, rules, pins, password, key
-	RuntimeDir string // gone after a reboot, like the links it describes
-	PublicHost string // how agents reach this machine
-	AgentAddr  string // control channel, TLS
-	DataAddr   string // USB/IP links
-	WebAddr    string // web UI
-	LocalAddr  string // for Moonraker, must be a loopback address
-	Moonraker  string // URL, "" for none
+	StateDir      string // survives reboots: agents, rules, pins, password, key
+	RuntimeDir    string // gone after a reboot, like the links it describes
+	PublicHost    string // how agents and browsers reach this machine
+	AgentAddr     string // control channel, TLS
+	DataAddr      string // USB/IP links
+	WebAddr       string // web UI
+	LocalAddr     string // for Moonraker, must be a loopback address
+	ControlSocket string // for programs of root on this machine, "" for none
+	Moonraker     string // URL, "" for none
+	OctoPrint     string // URL, "" for none
+	OctoPrintKey  string // file with its API key
 }
 
 func cloneLine(l *v1.GpioLine) *v1.GpioLine { return proto.Clone(l).(*v1.GpioLine) }
@@ -57,6 +60,23 @@ func JoinCode(cfg Config) (string, time.Time, error) {
 		return "", time.Time{}, err
 	}
 	return createJoinCode(cfg.StateDir, net.JoinHostPort(cfg.PublicHost, port), fingerprint)
+}
+
+// webURL is where a browser finds the web UI, "" if only this machine reaches
+// it.
+func (cfg Config) webURL() string {
+	host, port, err := net.SplitHostPort(cfg.WebAddr)
+	if err != nil {
+		return ""
+	}
+	ip := net.ParseIP(host)
+	switch {
+	case host == "localhost" || ip.IsLoopback():
+		return ""
+	case host == "" || ip.IsUnspecified():
+		host = cfg.PublicHost
+	}
+	return "http://" + net.JoinHostPort(host, port)
 }
 
 // Run serves until ctx ends. USB links stay up when it does.
@@ -87,13 +107,13 @@ func Run(ctx context.Context, log *slog.Logger, cfg Config) error {
 	if err != nil {
 		return err
 	}
-	c, err := newCore(log, vhci.Controller{Root: "/"}, printer.New(cfg.Moonraker), cfg.StateDir, cfg.RuntimeDir, uint32(dataPort))
+	c, err := newCore(log, vhci.Controller{Root: "/"}, printer.New(cfg.Moonraker), printer.NewOctoPrint(cfg.OctoPrint, cfg.OctoPrintKey), cfg.StateDir, cfg.RuntimeDir, uint32(dataPort))
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	c.ctx = ctx
+	c.ctx, c.webURL = ctx, cfg.webURL()
 
 	agents, web := c.agentHandler(), c.webHandler(&auth{dir: cfg.StateDir, now: time.Now}, func() (string, time.Time, error) { return JoinCode(cfg) })
 	servers := []*http.Server{
@@ -117,9 +137,20 @@ func Run(ctx context.Context, log *slog.Logger, cfg Config) error {
 		}()
 		defer s.Close()
 	}
+	if cfg.ControlSocket == "" {
+		log.Info("no control socket")
+	} else if l, err := listenControl(cfg.ControlSocket); err != nil {
+		// Nothing the devices need, so go on without it.
+		log.Error("no control socket", "err", err)
+	} else {
+		s := &http.Server{Handler: c.socketHandler(), ReadHeaderTimeout: 20 * time.Second, ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelDebug)}
+		go func() { cancel(s.Serve(l)) }()
+		defer s.Close()
+	}
 	go c.serveData(ctx, data)
 	go c.watchPrinter(ctx)
-	log.Info("ready", "agents", cfg.AgentAddr, "data", cfg.DataAddr, "web", cfg.WebAddr, "moonraker", cfg.LocalAddr)
+	go c.watchOctoPrint(ctx)
+	log.Info("ready", "agents", cfg.AgentAddr, "data", cfg.DataAddr, "web", cfg.WebAddr, "moonraker", cfg.LocalAddr, "socket", cfg.ControlSocket)
 	c.run(ctx)
 	if err := context.Cause(ctx); !errors.Is(err, context.Canceled) {
 		return err
@@ -177,8 +208,6 @@ func (c *core) serveData(ctx context.Context, l net.Listener) {
 	}
 }
 
-// localHandler is what Moonraker's [power] section talks to. It has no login
-// and is therefore bound to the loopback address.
 // languageCookie lets the login page know the language before anybody signs in.
 func languageCookie(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -187,6 +216,8 @@ func languageCookie(next http.Handler) http.Handler {
 	})
 }
 
+// localHandler is what Moonraker's [power] section talks to. It has no login
+// and is therefore bound to the loopback address.
 func (c *core) localHandler() http.Handler {
 	type answer struct {
 		State string `json:"state"`

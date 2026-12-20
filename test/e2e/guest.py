@@ -6,6 +6,7 @@ import http.client
 import json
 import os
 import secrets
+import socket
 import subprocess
 import sys
 import time
@@ -60,6 +61,21 @@ class API:
         return data
 
 
+class Socket(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.connect("/run/steckwerk/control.sock")
+
+
+def local(method, **body):
+    """Like root's programs do, without a password."""
+    c = Socket("steckwerk", timeout=40)
+    c.request("POST", "/steckwerk.v1.ControlService/" + method, json.dumps(body),
+              {"Content-Type": "application/json", "Steckwerk-Via": "e2e"})
+    r = c.getresponse()
+    return r.status, json.loads(r.read())
+
+
 api = API()
 STICK = {"vendorId": 0x0403, "productId": 0x6001}
 
@@ -95,6 +111,13 @@ def data_flows(word):
     time.sleep(1)
     os.close(fd)
     print("HOST expect", word)
+
+
+def local_up():
+    try:
+        return local("DeleteRule", ruleId="x")[0] == 404
+    except OSError:
+        return False
 
 
 def login(password):
@@ -191,6 +214,26 @@ def main():
     print("  ok: stays away")
     api("ConnectUsb", agentId="e2e", busId=os.path.basename(stick()))
     wait("connected by hand", link)
+    data_flows("by-hand")
+
+    print("== the control socket")
+    mode = oct(os.stat("/run/steckwerk/control.sock").st_mode & 0o777)
+    assert mode == "0o600", mode
+    bus = os.path.basename(stick())
+    assert subprocess.run(["setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "python3", "-c",
+                           "import socket; socket.socket(socket.AF_UNIX).connect('/run/steckwerk/control.sock')"],
+                          stderr=subprocess.DEVNULL).returncode != 0, "open to everybody"
+    print("  ok: closed to others")
+    assert local("SetAutoNew", agentId="e2e", autoNew=True)[0] == 403
+    assert local("DisconnectUsb", agentId="e2e", busId=bus) == (200, {})
+    wait("given back to the Pi", lambda: glob.glob(stick() + "/*/ttyUSB*"))
+    assert local("ConnectUsb", agentId="e2e", busId=bus) == (200, {})
+    wait("connected through the socket", link)
+    before = link()
+    sh("systemctl kill -s KILL steckwerk-server")
+    time.sleep(1)
+    wait("socket answers after a kill", local_up)
+    assert link() == before
     data_flows("last")
     print("HOST passed")
 

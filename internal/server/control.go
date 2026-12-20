@@ -19,10 +19,11 @@ import (
 	"code.jeanavril.com/jean/steckwerk/internal/usb"
 )
 
-// controlService is the side the web UI talks to.
+// controlService is the side the web UI talks to, and part of it what the
+// control socket offers.
 type controlService struct {
 	c    *core
-	auth *auth
+	auth *auth // nil behind the control socket, which has no login
 	// joinCode makes a code for a new agent.
 	joinCode func() (string, time.Time, error)
 }
@@ -65,6 +66,9 @@ func (s controlService) Watch(ctx context.Context, _ *v1.WatchRequest, stream st
 			return nil
 		case <-ch:
 		case <-again.C:
+			if s.auth == nil {
+				continue
+			}
 			if err := s.auth.check(ctx); err != nil {
 				return err
 			}
@@ -163,7 +167,7 @@ func (s controlService) SetAutoNew(_ context.Context, req *v1.SetAutoNewRequest)
 	})
 }
 
-func (s controlService) SetRule(_ context.Context, req *v1.SetRuleRequest) (*v1.SetRuleResponse, error) {
+func (s controlService) SetRule(ctx context.Context, req *v1.SetRuleRequest) (*v1.SetRuleResponse, error) {
 	in := req.GetRule()
 	r := storedRule{
 		AgentID: in.GetAgentId(), VendorID: in.GetVendorId(), ProductID: in.GetProductId(),
@@ -195,10 +199,39 @@ func (s controlService) SetRule(_ context.Context, req *v1.SetRuleRequest) (*v1.
 	}
 	for k, a := range s.c.attempts {
 		if k.agent == r.AgentID && r.Action == v1.RuleAction_RULE_ACTION_AUTO && s.c.ruleFits(r, k) {
-			a.hold, a.next = false, time.Time{} // asked for just now
+			a.held, a.next = time.Time{}, time.Time{} // asked for just now
 		}
 	}
+	s.ruleEvent(ctx, r, false)
 	return &v1.SetRuleResponse{Rule: r.proto()}, nil
+}
+
+var actionNames = map[v1.RuleAction]l10n.Text{
+	v1.RuleAction_RULE_ACTION_AUTO:  {EN: "Automatic", DE: "Automatisch"},
+	v1.RuleAction_RULE_ACTION_SHOW:  {EN: "Show only", DE: "Nur anzeigen"},
+	v1.RuleAction_RULE_ACTION_NEVER: {EN: "Never", DE: "Nie"},
+}
+
+// ruleEvent notes a rule that another program has set or deleted (c.mu held).
+// Whoever does it in the web UI sees it there.
+func (s controlService) ruleEvent(ctx context.Context, r storedRule, deleted bool) {
+	if s.auth != nil {
+		return
+	}
+	name, by, action := r.Name, s.by(ctx), actionNames[r.Action]
+	if name == "" {
+		name = fmt.Sprintf("%04x:%04x", r.VendorID, r.ProductID)
+	}
+	text := l10n.Text{EN: fmt.Sprintf("%s: rule “%s”", name, action.EN), DE: fmt.Sprintf("%s: Regel „%s“", name, action.DE)}
+	if r.BusID != "" {
+		text.EN += " at " + r.BusID
+		text.DE += " an " + r.BusID
+	}
+	if deleted {
+		text.EN += " deleted"
+		text.DE += " gelöscht"
+	}
+	s.c.event(false, l10n.Text{EN: text.EN + by.EN, DE: text.DE + by.DE})
 }
 
 func (c *core) ruleFits(r storedRule, k devKey) bool {
@@ -206,20 +239,27 @@ func (c *core) ruleFits(r storedRule, k devKey) bool {
 	return d != nil && d.GetVendorId() == r.VendorID && d.GetProductId() == r.ProductID && (r.BusID == "" || r.BusID == k.bus)
 }
 
-func (s controlService) DeleteRule(_ context.Context, req *v1.DeleteRuleRequest) (*v1.DeleteRuleResponse, error) {
+func (s controlService) DeleteRule(ctx context.Context, req *v1.DeleteRuleRequest) (*v1.DeleteRuleResponse, error) {
 	s.c.mu.Lock()
 	defer s.c.mu.Unlock()
-	return &v1.DeleteRuleResponse{}, s.c.update(func(st *storedState) error {
-		n := len(st.Rules)
-		st.Rules = slices.DeleteFunc(st.Rules, func(r storedRule) bool { return r.ID == req.GetRuleId() })
-		if len(st.Rules) == n {
+	var gone storedRule
+	err := s.c.update(func(st *storedState) error {
+		i := slices.IndexFunc(st.Rules, func(r storedRule) bool { return r.ID == req.GetRuleId() })
+		if i < 0 {
 			return notFound("This rule", "Diese Regel")
 		}
+		gone = st.Rules[i]
+		st.Rules = slices.Delete(st.Rules, i, i+1)
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	s.ruleEvent(ctx, gone, true)
+	return &v1.DeleteRuleResponse{}, nil
 }
 
-func (s controlService) ConnectUsb(_ context.Context, req *v1.ConnectUsbRequest) (*v1.ConnectUsbResponse, error) {
+func (s controlService) ConnectUsb(ctx context.Context, req *v1.ConnectUsbRequest) (*v1.ConnectUsbResponse, error) {
 	c, k := s.c, devKey{req.GetAgentId(), req.GetBusId()}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -241,7 +281,11 @@ func (s controlService) ConnectUsb(_ context.Context, req *v1.ConnectUsbRequest)
 	}
 	a := c.attemptFor(k, d.GetDevId())
 	if !a.running {
-		a.hold, a.problem = false, ""
+		a.held, a.problem = time.Time{}, ""
+		if by := s.by(ctx); by != (l10n.Text{}) {
+			name := c.deviceName(k.agent, d)
+			c.event(false, l10n.Text{EN: name + " is to be connected" + by.EN, DE: name + " soll verbunden werden" + by.DE})
+		}
 		c.connect(c.ctx, k, d)
 	}
 	return &v1.ConnectUsbResponse{}, nil
@@ -249,7 +293,7 @@ func (s controlService) ConnectUsb(_ context.Context, req *v1.ConnectUsbRequest)
 
 func (s controlService) DisconnectUsb(ctx context.Context, req *v1.DisconnectUsbRequest) (*v1.DisconnectUsbResponse, error) {
 	c, k := s.c, devKey{req.GetAgentId(), req.GetBusId()}
-	if err := c.guard(ctx, req.GetForce()); err != nil {
+	if err := c.guardLink(ctx, req.GetForce()); err != nil {
 		return nil, err
 	}
 	c.mu.Lock()
@@ -263,8 +307,9 @@ func (s controlService) DisconnectUsb(ctx context.Context, req *v1.DisconnectUsb
 		return nil, internal(err)
 	}
 	// Stay away until it is replugged or someone connects it again.
-	c.attemptFor(k, l.DevID).hold = true
-	c.event(false, l10n.F("%s disconnected by hand", "%s von Hand gelöst", l.Name))
+	c.attemptFor(k, l.DevID).held = time.Now()
+	by := s.by(ctx)
+	c.event(false, l10n.Text{EN: l.Name + " disconnected by hand" + by.EN, DE: l.Name + " von Hand gelöst" + by.DE})
 	if session := c.agents[k.agent].session; session != nil {
 		c.background(func() { c.giveBack(session, k) })
 	}
@@ -381,11 +426,11 @@ func (s controlService) guardPin(ctx context.Context, id string, force bool) err
 	if !locked {
 		return nil
 	}
-	return s.c.guard(ctx, force)
+	return s.c.guardPin(ctx, force)
 }
 
 func (s controlService) SwitchPin(ctx context.Context, req *v1.SwitchPinRequest) (*v1.SwitchPinResponse, error) {
-	p, err := s.c.switchPin(ctx, req.GetPinId(), req.GetActive(), req.GetForce(), l10n.Text{})
+	p, err := s.c.switchPin(ctx, req.GetPinId(), req.GetActive(), req.GetForce(), s.by(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -419,7 +464,7 @@ func (c *core) switchPin(ctx context.Context, id string, active, force bool, by 
 		return before, nil // nothing to do, so nothing to refuse
 	}
 	if pin.LockPrinting {
-		if err := c.guard(ctx, force); err != nil {
+		if err := c.guardPin(ctx, force); err != nil {
 			return nil, err
 		}
 	}

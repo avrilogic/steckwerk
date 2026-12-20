@@ -3,8 +3,10 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -123,12 +125,35 @@ func newMoonraker(t *testing.T) *moonraker {
 	return m
 }
 
+// octoprint is a printer whose state the test sets: one of the flags, "ready",
+// or "down".
+type octoprint struct {
+	*httptest.Server
+	state atomic.Value
+}
+
+func newOctoPrint(t *testing.T) *octoprint {
+	o := &octoprint{}
+	o.state.Store("ready")
+	o.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		state := o.state.Load().(string)
+		if state == "down" || r.URL.Path != "/api/printer" {
+			http.Error(w, "down", http.StatusBadGateway)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"state": map[string]any{"flags": map[string]bool{"printing": state == "printing", state: true}}})
+	}))
+	t.Cleanup(o.Close)
+	return o
+}
+
 // rig is a server with everything around it faked except the network.
 type rig struct {
 	t         *testing.T
 	c         *core
 	vhci      *fakeVHCI
 	moonraker *moonraker
+	octoprint *octoprint // nil: none configured
 	agentsURL string
 	finger    string
 	stateDir  string
@@ -154,7 +179,11 @@ func (r *rig) start() {
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	c, err := newCore(slog.New(slog.NewTextHandler(r.t.Output(), nil)), r.vhci, printer.New(r.moonraker.URL), r.stateDir, r.runDir, uint32(data.Addr().(*net.TCPAddr).Port))
+	octo := ""
+	if r.octoprint != nil {
+		octo = r.octoprint.URL
+	}
+	c, err := newCore(slog.New(slog.NewTextHandler(r.t.Output(), nil)), r.vhci, printer.New(r.moonraker.URL), printer.NewOctoPrint(octo, ""), r.stateDir, r.runDir, uint32(data.Addr().(*net.TCPAddr).Port))
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -534,8 +563,13 @@ func TestDisconnectHoldsUntilReplugged(t *testing.T) {
 	if n := a.exports.Load(); n != 1 {
 		t.Fatalf("reconnected at once (%d)", n)
 	}
+	if at := r.c.snapshot().GetAgents()[0].GetDevices()[0].GetReleased(); at == nil || time.Since(at.AsTime()) > 10*time.Second {
+		t.Errorf("released since %v", at)
+	}
 	a.update(func() { a.devices = []*v1.UsbDevice{dev("1-1.3", 65550)} })
-	r.eventually("connected after replugging", linkIs("1-1.3", connected))
+	if at := r.eventually("connected after replugging", linkIs("1-1.3", connected)).GetAgents()[0].GetDevices()[0].GetReleased(); at != nil {
+		t.Errorf("still released since %v", at)
+	}
 }
 
 func TestNothingIsCutDuringAPrint(t *testing.T) {
@@ -609,6 +643,93 @@ func TestNothingIsCutDuringAPrint(t *testing.T) {
 	if err := cut(false); err != nil {
 		t.Errorf("after the print: %v", err)
 	}
+}
+
+// The other printer hangs on the same Pi: its print must not be cut, but must
+// not keep the switch of Moonraker's printer on either.
+func TestOctoPrintLocksDevicesOnly(t *testing.T) {
+	r := &rig{t: t, vhci: newVHCI(), moonraker: newMoonraker(t), octoprint: newOctoPrint(t), stateDir: t.TempDir(), runDir: t.TempDir()}
+	r.start()
+	if s := r.c.snapshot().GetOctoprint(); s != v1.PrinterState_PRINTER_STATE_UNKNOWN {
+		t.Errorf("before asking: %v", s)
+	}
+	a := r.join("klippercmd")
+	a.lines = []*v1.GpioLine{{Offset: 0}}
+	a.connect(dev("1-1.2", 65540))
+	r.rule(a.id.AgentID, "", auto)
+	r.eventually("connected", linkIs("1-1.2", connected))
+	res, err := r.control.SetPin(t.Context(), &v1.SetPinRequest{Pin: &v1.Pin{
+		AgentId: a.id.AgentID, Name: "drucker", LockWhilePrinting: true,
+		Config: &v1.GpioConfig{Direction: v1.GpioDirection_GPIO_DIRECTION_OUTPUT},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.eventually("pin held", func(s *v1.WatchResponse) bool { return s.GetPins()[0].GetState() == v1.PinState_PIN_STATE_OFF })
+	cut := func(force bool) error {
+		_, err := r.control.DisconnectUsb(t.Context(), &v1.DisconnectUsbRequest{AgentId: a.id.AgentID, BusId: "1-1.2", Force: force})
+		return err
+	}
+	toggle := func() {
+		t.Helper()
+		for _, active := range []bool{true, false} {
+			if _, err := r.control.SwitchPin(t.Context(), &v1.SwitchPinRequest{PinId: res.GetPin().GetId(), Active: active}); err != nil {
+				t.Errorf("switching: %v", err)
+			}
+		}
+	}
+	for _, state := range []string{"printing", "paused", "cancelling"} {
+		r.octoprint.state.Store(state)
+		for _, force := range []bool{false, true} {
+			if err := cut(force); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+				t.Errorf("while %s, force %v: %v", state, force, err)
+			}
+		}
+		toggle()
+	}
+	if s := r.c.snapshot(); s.GetOctoprint() != v1.PrinterState_PRINTER_STATE_BUSY || s.GetPrinter() != v1.PrinterState_PRINTER_STATE_FREE {
+		t.Errorf("shown: OctoPrint %v, Moonraker %v", s.GetOctoprint(), s.GetPrinter())
+	}
+	r.octoprint.state.Store("down")
+	if err := cut(false); connect.CodeOf(err) != connect.CodeAborted || !strings.Contains(err.Error(), "OctoPrint") {
+		t.Errorf("without an answer: %v", err)
+	}
+	toggle()
+	r.octoprint.state.Store("ready")
+	r.moonraker.state.Store("printing")
+	if err := cut(false); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("while the other one prints: %v", err)
+	}
+	r.moonraker.state.Store("standby")
+	if r.vhci.detached.Load() != 0 {
+		t.Fatal("the link was cut")
+	}
+	if err := cut(false); err != nil {
+		t.Errorf("after the print: %v", err)
+	}
+}
+
+func TestOctoPrintsReasonIsLoggedOnce(t *testing.T) {
+	var out bytes.Buffer
+	octo := newOctoPrint(t)
+	octo.state.Store("down") // from the start
+	c, err := newCore(slog.New(slog.NewTextHandler(&out, nil)), newVHCI(), printer.New(""), printer.NewOctoPrint(octo.URL, ""), t.TempDir(), t.TempDir(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logged := func(want int) {
+		t.Helper()
+		c.checkOctoPrint(t.Context())
+		if n := strings.Count(out.String(), "502 Bad Gateway"); n != want {
+			t.Errorf("logged %d times, want %d:\n%s", n, want, out.String())
+		}
+	}
+	logged(1)
+	logged(1)
+	octo.state.Store("ready")
+	logged(1)
+	octo.state.Store("down")
+	logged(2)
 }
 
 func TestMoonrakerSwitch(t *testing.T) {

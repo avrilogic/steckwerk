@@ -26,8 +26,8 @@ GPIOs. steckwerk adds what is missing:
 - **GPIOs as switches.** A relay for the printer's power supply or a light
   becomes a switch in the browser and an HTTP endpoint for Moonraker. Outputs
   keep their level while the agent restarts.
-- **Locked while printing.** steckwerk asks Moonraker. While a print runs or is
-  paused, nobody disconnects the printer by accident, and locked switches stay
+- **Locked while printing.** steckwerk asks Moonraker, and OctoPrint if you have
+  one. While a print runs or is paused, nobody disconnects the printer by accident, and locked switches stay
   as they are. steckwerk never disconnects anything on its own.
 - **Nothing open on the Pi.** The Pi connects out to the VM. The control
   connection uses TLS with the server's key pinned when the Pi joins, and every
@@ -103,6 +103,11 @@ while you move over device by device.
 | 7242 | web interface | password over plain HTTP: put a reverse proxy with TLS in front if you need one |
 | 7243 | switches for Moonraker | only reachable on the VM itself |
 
+Programs of root on the VM can follow and operate the devices without the
+password, through the Unix socket `/run/steckwerk/control.sock`
+([architecture](docs/architecture.md#the-control-socket); `-control-socket` with an
+empty value turns it off).
+
 Behind a reverse proxy, turn its buffering off, or the page stops updating
 live: the page keeps one long request open and the server sends each change
 through it. For nginx:
@@ -143,6 +148,20 @@ locked_while_printing: True
 restart_klipper_when_powered: True
 restart_delay: 15
 ```
+
+### With OctoPrint
+
+If another printer on the Pi prints through OctoPrint, let steckwerk ask it
+too. Its prints then lock disconnecting devices. In `/etc/default/steckwerk`:
+
+```sh
+STECKWERK_OCTOPRINT=http://127.0.0.1:5000
+STECKWERK_OCTOPRINT_KEY_FILE=/var/lib/steckwerk/octoprint.key
+```
+
+The file holds an API key of an OctoPrint user that needs no more than the
+permission to read the status. Switches keep following Moonraker alone, so a
+long print in OctoPrint does not keep the other printer's power on.
 
 The [setup guide](docs/anleitung.md) (German) has the whole move from a plain
 USB/IP setup, the way back, and what to do when something does not work.

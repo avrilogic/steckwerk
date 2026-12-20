@@ -206,6 +206,9 @@ func serverConfig(command string, args []string) (server.Config, error) {
 		fs.StringVar(&c.DataAddr, "data", ":7241", l10n.T("address for the USB data", "Adresse für die USB-Daten"))
 		fs.StringVar(&c.WebAddr, "web", ":7242", l10n.T("address of the web UI", "Adresse der Weboberfläche"))
 		fs.StringVar(&c.LocalAddr, "local", "127.0.0.1:7243", l10n.T("address for Moonraker, on this machine only", "Adresse für Moonraker, nur auf dieser Maschine"))
+		fs.StringVar(&c.ControlSocket, "control-socket", "/run/steckwerk/control.sock", l10n.T("socket for programs of root on this machine; empty = none", "Socket für Programme von root auf dieser Maschine, leer = keiner"))
+		fs.StringVar(&c.OctoPrint, "octoprint", "", l10n.T("address of OctoPrint; its prints lock disconnecting devices; empty = none", "Adresse von OctoPrint, seine Drucke sperren das Lösen von Geräten, leer = keins"))
+		fs.StringVar(&c.OctoPrintKey, "octoprint-key-file", "", l10n.T("file with an OctoPrint API key that may read the status", "Datei mit einem API-Schlüssel für OctoPrint, der den Status lesen darf"))
 		fs.StringVar(&c.Moonraker, "moonraker", "http://127.0.0.1:7125", l10n.T("address of Moonraker; empty = no lock while printing", "Adresse von Moonraker, leer = keine Sperre beim Drucken"))
 	})
 	return c, err
