@@ -26,6 +26,7 @@ import (
 	v1 "code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1"
 	"code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1/steckwerkv1connect"
 	"code.jeanavril.com/jean/steckwerk/internal/identity"
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 	"code.jeanavril.com/jean/steckwerk/internal/sd"
 	"code.jeanavril.com/jean/steckwerk/internal/usb"
 	"code.jeanavril.com/jean/steckwerk/internal/version"
@@ -65,7 +66,7 @@ func Join(ctx context.Context, cfg Config, code string) error {
 	}
 	res, err := client(identity.PinnedClient(c.Fingerprint), c.Server).Join(ctx, &v1.JoinRequest{Code: c.Secret, Hostname: hostname})
 	if err != nil {
-		return fmt.Errorf("Beitritt: %w", err)
+		return fmt.Errorf(l10n.T("join: %w", "Beitritt: %w"), err)
 	}
 	return identity.WriteJSON(identityFile(cfg.StateDir), identity.Agent{
 		Server: c.Server, Fingerprint: c.Fingerprint, AgentID: res.GetAgentId(), Token: res.GetToken(),
@@ -83,6 +84,7 @@ type agent struct {
 	links *links
 	pins  *pins
 	root  string
+	dir   string // state directory
 }
 
 // Run connects to the server and stays connected until ctx ends.
@@ -91,6 +93,9 @@ func Run(ctx context.Context, log *slog.Logger, cfg Config) error {
 	store, kept := sd.Take()
 	if err := os.MkdirAll(cfg.StateDir, 0o700); err != nil {
 		return err
+	}
+	if b, err := os.ReadFile(filepath.Join(cfg.StateDir, "language")); err == nil {
+		_ = l10n.Set(strings.TrimSpace(string(b)))
 	}
 	p, err := openPins(log, cfg.GPIOChip, cfg.StateDir, store, kept)
 	if err != nil {
@@ -101,11 +106,11 @@ func Run(ctx context.Context, log *slog.Logger, cfg Config) error {
 	}
 	l, err := openLinks(log, usb.Host{Root: cfg.Root}, cfg.RuntimeDir)
 	if err != nil {
-		log.Error("Liste der Datenleitungen unlesbar, fange leer an", "err", err)
+		log.Error("list of data links unreadable, starting empty", "err", err)
 	}
-	a := &agent{log: log, links: l, pins: p, root: cfg.Root}
+	a := &agent{log: log, links: l, pins: p, root: cfg.Root, dir: cfg.StateDir}
 	if err := sd.Ready(); err != nil {
-		log.Error("systemd erfährt nicht, dass der Agent bereit ist", "err", err)
+		log.Error("cannot tell systemd that the agent is ready", "err", err)
 	}
 
 	for a.id.Token == "" {
@@ -115,7 +120,7 @@ func Run(ctx context.Context, log *slog.Logger, cfg Config) error {
 		if a.id.Token != "" {
 			break
 		}
-		log.Warn("noch keinem Server beigetreten, siehe: steckwerk join")
+		log.Warn("not joined to a server yet, see: steckwerk join")
 		if !sleep(ctx, 10*time.Second) {
 			return nil
 		}
@@ -133,7 +138,7 @@ func Run(ctx context.Context, log *slog.Logger, cfg Config) error {
 		if time.Since(start) > deadAfter {
 			wait = retryFirst
 		}
-		log.Warn("keine Verbindung zum Server", "err", err, "retry", wait)
+		log.Warn("no connection to the server", "err", err, "retry", wait)
 		if !sleep(ctx, wait+time.Duration(rand.Int64N(int64(wait/4)))) {
 			break
 		}
@@ -175,7 +180,7 @@ func (a *agent) session(parent context.Context) error {
 		return firstError(err, stream)
 	}
 
-	watchdog := time.AfterFunc(deadAfter, func() { cancel(errors.New("der Server schweigt")) })
+	watchdog := time.AfterFunc(deadAfter, func() { cancel(errors.New(l10n.T("the server is silent", "der Server schweigt"))) })
 	defer watchdog.Stop()
 
 	changed := make(chan struct{}, 1)
@@ -187,12 +192,12 @@ func (a *agent) session(parent context.Context) error {
 	}
 	go func() {
 		if err := usb.Watch(ctx, poke); err != nil && ctx.Err() == nil {
-			a.log.Warn("USB-Meldungen des Kernels nicht verfügbar, frage regelmäßig nach", "err", err)
+			a.log.Warn("kernel USB events unavailable, polling instead", "err", err)
 		}
 	}()
 	go func() { cancel(a.reportLoop(ctx, send, changed)) }()
 
-	a.log.Info("verbunden", "server", a.id.Server)
+	a.log.Info("connected", "server", a.id.Server)
 	for {
 		msg, err := stream.Receive()
 		if err != nil {
@@ -208,7 +213,7 @@ func (a *agent) session(parent context.Context) error {
 		go func() {
 			res := &v1.CommandResult{CommandId: msg.GetCommandId()}
 			if err := a.do(ctx, msg); err != nil {
-				a.log.Error("Auftrag", "err", err)
+				a.log.Error("command", "err", err)
 				res.Error = err.Error()
 			}
 			poke()
@@ -245,8 +250,19 @@ func (a *agent) do(ctx context.Context, msg *v1.SessionResponse) error {
 		return a.pins.set(w)
 	case *v1.SessionResponse_SwitchGpio:
 		return a.pins.switchTo(c.SwitchGpio.GetOffset(), c.SwitchGpio.GetActive())
+	case *v1.SessionResponse_SetLanguage:
+		return a.setLanguage(c.SetLanguage.GetLanguage())
 	}
-	return errors.New("der Agent kennt diesen Auftrag nicht, bitte aktualisieren")
+	return errors.New(l10n.T("the agent does not know this command, please update it", "der Agent kennt diesen Auftrag nicht, bitte aktualisieren"))
+}
+
+// setLanguage words the agent's messages as the server says, also after a
+// restart.
+func (a *agent) setLanguage(lang string) error {
+	if err := l10n.Set(lang); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(a.dir, "language"), []byte(lang+"\n"), 0o600)
 }
 
 // reportLoop sends devices and lines whenever they changed, and pings.
@@ -260,7 +276,7 @@ func (a *agent) reportLoop(ctx context.Context, send func(*v1.SessionRequest) er
 	for {
 		seen := a.glance()
 		if devices, err := a.links.report(); err != nil {
-			a.log.Error("USB-Geräte lesen", "err", err)
+			a.log.Error("reading USB devices", "err", err)
 		} else if u := (&v1.UsbDevices{Devices: devices}); lastUSB == nil || !proto.Equal(u, lastUSB) {
 			if err := send(&v1.SessionRequest{Event: &v1.SessionRequest_UsbDevices{UsbDevices: u}}); err != nil {
 				return err

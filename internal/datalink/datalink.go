@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 )
 
 // DeadAfter is how long a link may be silent despite data or probes before the
@@ -59,17 +61,17 @@ func mac(ticket []byte, side string, nonce, link []byte) []byte {
 func Dial(ctx context.Context, addr, linkID string, ticket []byte) (*net.TCPConn, error) {
 	link, err := hex.DecodeString(linkID)
 	if err != nil || len(link) != linkLen {
-		return nil, errors.New("ungültige Kennung der Datenleitung")
+		return nil, errors.New(l10n.T("invalid data link ID", "ungültige Kennung der Datenleitung"))
 	}
 	d := net.Dialer{Timeout: handshakeTimeout}
 	c, err := d.DialContext(ctx, "tcp", addr)
 	if err != nil {
-		return nil, fmt.Errorf("Datenleitung: %w", err)
+		return nil, fmt.Errorf(l10n.T("data link: %w", "Datenleitung: %w"), err)
 	}
 	conn := c.(*net.TCPConn)
 	if err := dialHandshake(conn, link, ticket); err != nil {
 		conn.Close()
-		return nil, fmt.Errorf("Datenleitung: %w", err)
+		return nil, fmt.Errorf(l10n.T("data link: %w", "Datenleitung: %w"), err)
 	}
 	return conn, nil
 }
@@ -85,7 +87,7 @@ func dialHandshake(conn *net.TCPConn, link, ticket []byte) error {
 		return err
 	}
 	if string(hello[:len(magic)]) != magic {
-		return errors.New("die Gegenstelle ist kein steckwerk-Server")
+		return errors.New(l10n.T("the other end is not a steckwerk server", "die Gegenstelle ist kein steckwerk-Server"))
 	}
 	nonce := hello[len(magic):]
 	if _, err := conn.Write(append(append([]byte{}, link...), mac(ticket, "agent", nonce, link)...)); err != nil {
@@ -93,10 +95,10 @@ func dialHandshake(conn *net.TCPConn, link, ticket []byte) error {
 	}
 	answer := make([]byte, macLen)
 	if _, err := io.ReadFull(conn, answer); err != nil {
-		return errors.New("der Server lehnt das Ticket ab")
+		return errors.New(l10n.T("the server refuses the ticket", "der Server lehnt das Ticket ab"))
 	}
 	if !hmac.Equal(answer, mac(ticket, "server", nonce, link)) {
-		return errors.New("der Server kennt das Ticket nicht")
+		return errors.New(l10n.T("the server does not know the ticket", "der Server kennt das Ticket nicht"))
 	}
 	return conn.SetDeadline(time.Time{})
 }
@@ -120,7 +122,7 @@ func Accept(conn *net.TCPConn, take func(linkID string) ([]byte, bool)) (string,
 	id := hex.EncodeToString(link)
 	ticket, ok := take(id)
 	if !ok || !hmac.Equal(msg[linkLen:], mac(ticket, "agent", nonce, link)) {
-		return "", errors.New("unbekanntes Ticket")
+		return "", errors.New(l10n.T("unknown ticket", "unbekanntes Ticket"))
 	}
 	if _, err := conn.Write(mac(ticket, "server", nonce, link)); err != nil {
 		return "", err

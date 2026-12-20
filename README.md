@@ -53,7 +53,7 @@ flowchart LR
 
 How it works inside: [architecture](docs/architecture.md). What the web
 interface shows and does: [user guide](docs/user-guide.md). The interface and
-its messages are in German for now.
+all messages are in English or German: **EN**/**DE** at the top of the page.
 
 ## Install
 
@@ -78,8 +78,8 @@ sudo systemctl enable --now steckwerk-server
 sudo steckwerk password
 ```
 
-Open `http://vm.example:7242`, sign in and click **Agent hinzufügen** (add
-agent). It shows a join code that works once and for one hour.
+Open `http://vm.example:7242`, sign in and click **Add agent**. It shows a
+join code that works once and for one hour.
 
 **On the Pi**, with `steckwerk-armv6` and `deploy/steckwerk-agent.service`:
 
@@ -102,6 +102,21 @@ while you move over device by device.
 | 7241 | USB data | a one-time ticket per connection, then **unencrypted**: keep it in your own network |
 | 7242 | web interface | password over plain HTTP: put a reverse proxy with TLS in front if you need one |
 | 7243 | switches for Moonraker | only reachable on the VM itself |
+
+Behind a reverse proxy, turn its buffering off, or the page stops updating
+live: the page keeps one long request open and the server sends each change
+through it. For nginx:
+
+```nginx
+location / {
+    proxy_pass http://vm.example:7242;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+With `X-Forwarded-Proto: https` the session cookie is marked `Secure`.
 
 ### With Klipper and Moonraker
 

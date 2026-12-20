@@ -23,6 +23,7 @@ import (
 	v1 "code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1"
 	"code.jeanavril.com/jean/steckwerk/internal/datalink"
 	"code.jeanavril.com/jean/steckwerk/internal/identity"
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 	"code.jeanavril.com/jean/steckwerk/internal/printer"
 	"code.jeanavril.com/jean/steckwerk/internal/version"
 	"code.jeanavril.com/jean/steckwerk/internal/vhci"
@@ -110,7 +111,7 @@ type core struct {
 	links    map[int]*link // by port
 	attempts map[devKey]*attempt
 	pending  map[string]*pending // by link ID
-	events   []*v1.Event         // newest first
+	events   []logEntry          // newest first
 	nodes    map[int][]string    // by port
 	prState  printer.State
 	vhciErr  string
@@ -131,9 +132,14 @@ func newCore(log *slog.Logger, ctl controller, mon *printer.Monitor, stateDir, r
 	if err := identity.ReadJSON(filepath.Join(stateDir, "state.json"), &c.st); err != nil {
 		return nil, err
 	}
+	if c.st.Language != "" {
+		if err := l10n.Set(c.st.Language); err != nil {
+			log.Error("language in state.json", "err", err)
+		}
+	}
 	var ls []*link
 	if err := identity.ReadJSON(filepath.Join(runDir, "links.json"), &ls); err != nil {
-		log.Error("Liste der Verbindungen unlesbar, fange leer an", "err", err)
+		log.Error("list of links unreadable, starting empty", "err", err)
 	}
 	for _, l := range ls {
 		c.links[l.Port] = l
@@ -157,7 +163,7 @@ func (c *core) saveLinks() {
 		ls = append(ls, l)
 	}
 	if err := identity.WriteJSON(filepath.Join(c.runDir, "links.json"), ls); err != nil {
-		c.log.Error("Verbindungen speichern", "err", err)
+		c.log.Error("saving links", "err", err)
 	}
 }
 
@@ -170,10 +176,17 @@ func (c *core) changed() {
 	}
 }
 
-func (c *core) event(problem bool, format string, args ...any) {
-	e := &v1.Event{Time: timestamppb.Now(), Text: fmt.Sprintf(format, args...), Problem: problem}
-	c.events = append([]*v1.Event{e}, c.events[:min(len(c.events), maxEvents-1)]...)
-	c.log.Info("Ereignis", "text", e.GetText(), "problem", problem)
+// logEntry is an event as kept: in both languages, so that it can be shown in
+// the one chosen later.
+type logEntry struct {
+	time    time.Time
+	text    l10n.Text
+	problem bool
+}
+
+func (c *core) event(problem bool, text l10n.Text) {
+	c.events = append([]logEntry{{time.Now(), text, problem}}, c.events[:min(len(c.events), maxEvents-1)]...)
+	c.log.Info("event", "text", text.EN, "problem", problem)
 	c.changed()
 }
 
@@ -240,7 +253,7 @@ func (c *core) deviceName(agentID string, d *v1.UsbDevice) string {
 	if p := strings.TrimSpace(d.GetProduct()); p != "" {
 		return p
 	}
-	return fmt.Sprintf("USB-Gerät %04x:%04x", d.GetVendorId(), d.GetProductId())
+	return fmt.Sprintf(l10n.T("USB device %04x:%04x", "USB-Gerät %04x:%04x"), d.GetVendorId(), d.GetProductId())
 }
 
 func (c *core) agentName(id string) string {
@@ -281,7 +294,7 @@ func (c *core) reconcile(ctx context.Context) {
 	if err != nil {
 		if c.vhciErr != err.Error() {
 			c.vhciErr = err.Error()
-			c.event(true, "USB geht nicht: %v", err)
+			c.event(true, l10n.F("USB does not work: %v", "USB geht nicht: %v", err))
 		}
 		return
 	}
@@ -318,7 +331,7 @@ func (c *core) dropEnded(used map[int]vhci.Port) {
 		c.saveLinks()
 		if !a.hold {
 			a.lost = time.Now()
-			c.event(true, "%s hat die Verbindung verloren", l.Name)
+			c.event(true, l10n.F("%s lost its link", "%s hat die Verbindung verloren", l.Name))
 		}
 	}
 }
@@ -345,7 +358,7 @@ func (c *core) adopt(used map[int]vhci.Port) {
 		if len(match) == 1 && !c.isPending(match[0].LinkID) {
 			c.links[n] = match[0]
 			c.saveLinks()
-			c.event(false, "%s: laufende Verbindung übernommen", match[0].Name)
+			c.event(false, l10n.F("%s: took over the running link", "%s: laufende Verbindung übernommen", match[0].Name))
 		}
 	}
 }
@@ -415,7 +428,7 @@ func (c *core) connect(ctx context.Context, k devKey, d *v1.UsbDevice) {
 			case <-ctx.Done():
 				err = ctx.Err()
 			case <-time.After(commandLimit):
-				err = errors.New("die Datenleitung ist nicht angekommen")
+				err = errors.New(l10n.T("the data link did not arrive", "die Datenleitung ist nicht angekommen"))
 			}
 		} else {
 			// The reason may lie on our side, e.g. no free port.
@@ -435,12 +448,14 @@ func (c *core) connect(ctx context.Context, k devKey, d *v1.UsbDevice) {
 			return // the server stops, this is no failure
 		}
 		if err == nil {
-			away := ""
+			text := l10n.F("%s connected", "%s verbunden", name)
 			if !a.lost.IsZero() {
-				away = fmt.Sprintf(", war %s weg", shortDuration(time.Since(a.lost)))
+				d := time.Since(a.lost)
+				text.EN += fmt.Sprintf(", was away for %s", shortDuration(d, false))
+				text.DE += fmt.Sprintf(", war %s weg", shortDuration(d, true))
 			}
 			*a = attempt{devID: a.devID}
-			c.event(false, "%s verbunden%s", name, away)
+			c.event(false, text)
 			return
 		}
 		wait := min(backoffFirst<<min(a.fails, 5), backoffMax)
@@ -448,13 +463,13 @@ func (c *core) connect(ctx context.Context, k devKey, d *v1.UsbDevice) {
 		a.next = time.Now().Add(wait)
 		if a.problem != err.Error() {
 			a.problem = err.Error()
-			c.event(true, "%s lässt sich nicht verbinden: %v", name, err)
+			c.event(true, l10n.F("%s cannot be connected: %v", "%s lässt sich nicht verbinden: %v", name, err))
 		}
 		c.changed()
 	})
 }
 
-func shortDuration(d time.Duration) string {
+func shortDuration(d time.Duration, german bool) string {
 	switch {
 	case d < 100*time.Second:
 		return fmt.Sprintf("%d s", int(d.Seconds()+0.5))
@@ -463,7 +478,10 @@ func shortDuration(d time.Duration) string {
 	case d < 48*time.Hour:
 		return fmt.Sprintf("%d h", int(d.Hours()+0.5))
 	}
-	return fmt.Sprintf("%d Tage", int(d.Hours()/24+0.5))
+	if german {
+		return fmt.Sprintf("%d Tage", int(d.Hours()/24+0.5))
+	}
+	return fmt.Sprintf("%d days", int(d.Hours()/24+0.5))
 }
 
 // takeTicket hands out the ticket of an ordered link, once.
@@ -509,10 +527,10 @@ func (c *core) arrived(linkID string, conn *net.TCPConn) {
 func (c *core) guard(ctx context.Context, force bool) error {
 	switch c.checkPrinter(ctx) {
 	case printer.Busy:
-		return connect.NewError(connect.CodeFailedPrecondition, "Es wird gerade gedruckt. Bis zum Ende ist das gesperrt.")
+		return connect.NewError(connect.CodeFailedPrecondition, l10n.T("A print is running. This is locked until it ends.", "Es wird gerade gedruckt. Bis zum Ende ist das gesperrt."))
 	case printer.Unknown:
 		if !force {
-			return connect.NewError(connect.CodeAborted, "Moonraker antwortet nicht. Es könnte also gerade gedruckt werden.")
+			return connect.NewError(connect.CodeAborted, l10n.T("Moonraker does not answer, so a print might be running.", "Moonraker antwortet nicht. Es könnte also gerade gedruckt werden."))
 		}
 	}
 	return nil
@@ -564,7 +582,10 @@ func (c *core) tellMoonraker(ctx context.Context, told map[string]v1.PinState) {
 func (c *core) snapshot() *v1.WatchResponse {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := &v1.WatchResponse{Events: slices.Clone(c.events), Printer: v1.PrinterState(c.prState), Version: version.Version}
+	out := &v1.WatchResponse{Printer: v1.PrinterState(c.prState), Version: version.Version, Language: l10n.Get()}
+	for _, e := range c.events {
+		out.Events = append(out.Events, &v1.Event{Time: timestamppb.New(e.time), Text: e.text.String(), Problem: e.problem})
+	}
 	for _, r := range c.st.Rules {
 		out.Rules = append(out.Rules, r.proto())
 	}
@@ -614,11 +635,11 @@ func (c *core) pinProto(p storedPin) *v1.Pin {
 	out := &v1.Pin{Id: p.ID, AgentId: p.AgentID, Name: p.Name, Config: p.config(), LockWhilePrinting: p.LockPrinting}
 	a := c.agents[p.AgentID]
 	if a == nil || a.session == nil {
-		out.Problem = "Agent nicht verbunden"
+		out.Problem = l10n.T("Agent not connected", "Agent nicht verbunden")
 		return out
 	}
 	if int(p.Offset) >= len(a.lines) {
-		out.Problem = "diesen GPIO gibt es nicht"
+		out.Problem = l10n.T("this GPIO does not exist", "diesen GPIO gibt es nicht")
 		return out
 	}
 	l := a.lines[p.Offset]

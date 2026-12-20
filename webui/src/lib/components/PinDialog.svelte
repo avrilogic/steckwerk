@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api } from '#lib/api.js';
+	import { t } from '#lib/i18n.svelte.js';
 	import { actions } from '#lib/live.svelte.js';
 	import { noFill } from '#lib/no-fill.js';
 	import { GpioDirection } from '#lib/gen/steckwerk/v1/agent_pb.js';
@@ -53,11 +54,11 @@
 	}
 </script>
 
-<Modal title={pin ? `${pin.name} bearbeiten` : 'Neuer Schalter'} {onclose}>
+<Modal title={pin ? t(`Edit ${pin.name}`, `${pin.name} bearbeiten`) : t('New switch', 'Neuer Schalter')} {onclose}>
 	<form onsubmit={save}>
 		<label class="field">
 			<span>Name</span>
-			<input bind:value={name} required maxlength="80" placeholder="Drucker-Netzteil" {...noFill()} />
+			<input bind:value={name} required maxlength="80" placeholder={t('Printer power supply', 'Drucker-Netzteil')} {...noFill()} />
 		</label>
 		<div class="two">
 			<label class="field">
@@ -72,27 +73,32 @@
 			</label>
 		</div>
 		{#if taken}
-			<p class="note">GPIO {offset} benutzt gerade „{usedBy}“. Der Agent nimmt ihn, sobald er frei wird.</p>
+			<p class="note">
+				{t(
+					`GPIO ${offset} is in use by “${usedBy}”. The agent will take it as soon as it is free.`,
+					`GPIO ${offset} benutzt gerade „${usedBy}“. Der Agent nimmt ihn, sobald er frei wird.`
+				)}
+			</p>
 		{/if}
 		<fieldset>
-			<legend>Richtung</legend>
-			<label class="check"><input type="radio" bind:group={output} value={true} /> Ausgang, zum Schalten</label>
-			<label class="check"><input type="radio" bind:group={output} value={false} /> Eingang, zum Anzeigen</label>
+			<legend>{t('Direction', 'Richtung')}</legend>
+			<label class="check"><input type="radio" bind:group={output} value={true} /> {t('Output, for switching', 'Ausgang, zum Schalten')}</label>
+			<label class="check"><input type="radio" bind:group={output} value={false} /> {t('Input, for display', 'Eingang, zum Anzeigen')}</label>
 		</fieldset>
 		<fieldset>
-			<legend>An bedeutet</legend>
-			<label class="check"><input type="radio" bind:group={activeLow} value={false} /> 1 (3,3 V)</label>
-			<label class="check"><input type="radio" bind:group={activeLow} value={true} /> 0 (0 V), bei vielen Relais so</label>
+			<legend>{t('On means', 'An bedeutet')}</legend>
+			<label class="check"><input type="radio" bind:group={activeLow} value={false} /> {t('1 (3.3 V)', '1 (3,3 V)')}</label>
+			<label class="check"><input type="radio" bind:group={activeLow} value={true} /> {t('0 (0 V), as with many relays', '0 (0 V), bei vielen Relais so')}</label>
 		</fieldset>
 		{#if output}
-			<label class="check"><input type="checkbox" bind:checked={initialActive} /> Nach einem Neustart des Pi einschalten</label>
+			<label class="check"><input type="checkbox" bind:checked={initialActive} /> {t('Switch on after the Pi restarts', 'Nach einem Neustart des Pi einschalten')}</label>
 		{/if}
-		<label class="check"><input type="checkbox" bind:checked={lock} /> Während eines Drucks sperren</label>
+		<label class="check"><input type="checkbox" bind:checked={lock} /> {t('Lock while printing', 'Während eines Drucks sperren')}</label>
 		{#if actions.error}<p class="problem">{actions.error}</p>{/if}
 		<div class="buttons">
-			{#if pin}<button type="button" class="plain danger" onclick={remove}>Entfernen</button>{/if}
-			<button type="button" class="push" onclick={onclose}>Abbrechen</button>
-			<button class="primary" disabled={actions.busy}>Speichern</button>
+			{#if pin}<button type="button" class="plain danger" onclick={remove}>{t('Remove', 'Entfernen')}</button>{/if}
+			<button type="button" class="push" onclick={onclose}>{t('Cancel', 'Abbrechen')}</button>
+			<button class="primary" disabled={actions.busy}>{t('Save', 'Speichern')}</button>
 		</div>
 	</form>
 </Modal>

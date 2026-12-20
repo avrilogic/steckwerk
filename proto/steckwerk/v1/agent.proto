@@ -37,10 +37,15 @@ message SessionResponse {
     ReleaseUsb release_usb = 4;
     SetGpio set_gpio = 5;
     SwitchGpio switch_gpio = 6;
+    SetLanguage set_language = 7; // for the agent's messages
   }
 }
 
 message Ping {}
+
+message SetLanguage {
+  string language = 1; // "en" or "de"
+}
 
 message Hello {
   string version = 1;

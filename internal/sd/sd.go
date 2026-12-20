@@ -13,6 +13,8 @@ import (
 	"sync"
 
 	"golang.org/x/sys/unix"
+
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 )
 
 // Store keeps descriptors by name.
@@ -22,7 +24,7 @@ type Store struct {
 }
 
 // ErrNoSystemd means that nobody keeps the descriptors across a restart.
-var ErrNoSystemd = errors.New("läuft nicht unter systemd")
+var ErrNoSystemd error = l10n.Error{EN: "not running under systemd", DE: "läuft nicht unter systemd"}
 
 // Take returns the descriptors systemd kept for us.
 func Take() (*Store, map[string]int) {
@@ -80,10 +82,10 @@ func (s *Store) Keep(name string, fd int) error {
 		return err
 	}
 	if _, err := unix.FcntlInt(uintptr(fd), unix.F_SETFL, flags(fd)&^markMask|mark); err != nil {
-		return fmt.Errorf("Merkmal setzen: %w", err)
+		return fmt.Errorf(l10n.T("setting the mark: %w", "Merkmal setzen: %w"), err)
 	}
 	if got := flags(fd) & markMask; got != mark {
-		return fmt.Errorf("Merkmal setzen: wollte %#x, habe %#x", mark, got)
+		return fmt.Errorf(l10n.T("setting the mark: wanted %#x, got %#x", "Merkmal setzen: wollte %#x, habe %#x"), mark, got)
 	}
 	if err := notify("FDSTORE=1\nFDNAME="+name, fd); err != nil {
 		return err
@@ -110,7 +112,7 @@ func (s *Store) freeMark(name string) (int, error) {
 			return mark, nil
 		}
 	}
-	return 0, fmt.Errorf("mehr als %d GPIOs kann systemd nicht festhalten", MaxStored)
+	return 0, fmt.Errorf(l10n.T("systemd cannot hold more than %d GPIOs", "mehr als %d GPIOs kann systemd nicht festhalten"), MaxStored)
 }
 
 // Forget makes systemd close its copy.
@@ -146,7 +148,7 @@ func notify(state string, fds ...int) error {
 		oob = unix.UnixRights(fds...)
 	}
 	if err := unix.Sendmsg(s, []byte(state), oob, &unix.SockaddrUnix{Name: addr}, unix.MSG_NOSIGNAL); err != nil {
-		return fmt.Errorf("Meldung an systemd: %w", err)
+		return fmt.Errorf(l10n.T("notifying systemd: %w", "Meldung an systemd: %w"), err)
 	}
 	return nil
 }

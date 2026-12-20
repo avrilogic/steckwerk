@@ -1,10 +1,14 @@
 # steckwerk
 
 Ein Go-Programm mit zwei Rollen (`agent`, `server`), Steuerung über Connect RPC
-(`connect-go` v2), Weboberfläche in SvelteKit 3. Code und Kommentare englisch,
-Oberfläche, Fehlertexte und `docs/anleitung.md` deutsch. README, `docs/architecture.md`
-und `docs/user-guide.md` sind für GitHub englisch; wer etwas am Verhalten ändert, zieht
-sie mit.
+(`connect-go` v2), Weboberfläche in SvelteKit 3. Code, Kommentare und Log-Zeilen
+englisch. Oberfläche, Meldungen und Befehlszeile gibt es englisch (Standard) und
+deutsch; die Sprache gilt für die ganze Installation und wird oben in der Oberfläche
+umgeschaltet. Beide Texte stehen nebeneinander im Code: `l10n.T(en, de)` in Go,
+`t(en, de)` in der Oberfläche, `l10n.F` für Ereignisse, die später in der dann
+gewählten Sprache erscheinen. `docs/anleitung.md` ist deutsch. README,
+`docs/architecture.md` und `docs/user-guide.md` sind für GitHub englisch; wer etwas
+am Verhalten ändert, zieht sie mit.
 
 ## Regeln
 

@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 )
 
 const (
@@ -42,7 +44,7 @@ func (c Controller) path(elem ...string) string {
 }
 
 // ErrNoController means that vhci-hcd is not loaded.
-var ErrNoController = errors.New("der Kernel-Treiber vhci-hcd ist nicht geladen")
+var ErrNoController error = l10n.Error{EN: "the kernel driver vhci-hcd is not loaded", DE: "der Kernel-Treiber vhci-hcd ist nicht geladen"}
 
 // Ports reads the state of all ports.
 func (c Controller) Ports() ([]Port, error) {
@@ -79,7 +81,7 @@ func parseStatus(b []byte) ([]Port, error) {
 			continue
 		}
 		if len(f) != 7 || (f[0] != "hs" && f[0] != "ss") {
-			return nil, fmt.Errorf("unbekanntes Format des vhci-Status: %q", s.Text())
+			return nil, fmt.Errorf(l10n.T("unknown format of the vhci status: %q", "unbekanntes Format des vhci-Status: %q"), s.Text())
 		}
 		num, err1 := strconv.Atoi(f[1])
 		sta, err2 := strconv.Atoi(f[2])
@@ -116,11 +118,11 @@ func (c Controller) Attach(fd uintptr, devID, speed uint32) (int, error) {
 			continue // taken in between
 		}
 		if err != nil {
-			return 0, fmt.Errorf("einbinden an Port %d: %w", p.Number, err)
+			return 0, fmt.Errorf(l10n.T("attaching to port %d: %w", "einbinden an Port %d: %w"), p.Number, err)
 		}
 		return p.Number, nil
 	}
-	return 0, errors.New("alle virtuellen USB-Ports sind belegt")
+	return 0, errors.New(l10n.T("all virtual USB ports are in use", "alle virtuellen USB-Ports sind belegt"))
 }
 
 // Detach unplugs the device at a port.

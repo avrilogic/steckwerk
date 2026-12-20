@@ -426,6 +426,7 @@ type WatchResponse struct {
 	Events        []*Event               `protobuf:"bytes,4,rep,name=events,proto3" json:"events,omitempty"` // newest first
 	Printer       PrinterState           `protobuf:"varint,5,opt,name=printer,proto3,enum=steckwerk.v1.PrinterState" json:"printer,omitempty"`
 	Version       string                 `protobuf:"bytes,6,opt,name=version,proto3" json:"version,omitempty"`
+	Language      string                 `protobuf:"bytes,7,opt,name=language,proto3" json:"language,omitempty"` // "en" or "de"
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -498,6 +499,13 @@ func (x *WatchResponse) GetPrinter() PrinterState {
 func (x *WatchResponse) GetVersion() string {
 	if x != nil {
 		return x.Version
+	}
+	return ""
+}
+
+func (x *WatchResponse) GetLanguage() string {
+	if x != nil {
+		return x.Language
 	}
 	return ""
 }
@@ -1854,6 +1862,86 @@ func (x *SwitchPinResponse) GetPin() *Pin {
 	return nil
 }
 
+type SetLanguageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Language      string                 `protobuf:"bytes,1,opt,name=language,proto3" json:"language,omitempty"` // "en" or "de"
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetLanguageRequest) Reset() {
+	*x = SetLanguageRequest{}
+	mi := &file_steckwerk_v1_control_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetLanguageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetLanguageRequest) ProtoMessage() {}
+
+func (x *SetLanguageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_steckwerk_v1_control_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetLanguageRequest.ProtoReflect.Descriptor instead.
+func (*SetLanguageRequest) Descriptor() ([]byte, []int) {
+	return file_steckwerk_v1_control_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *SetLanguageRequest) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+type SetLanguageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetLanguageResponse) Reset() {
+	*x = SetLanguageResponse{}
+	mi := &file_steckwerk_v1_control_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetLanguageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetLanguageResponse) ProtoMessage() {}
+
+func (x *SetLanguageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_steckwerk_v1_control_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetLanguageResponse.ProtoReflect.Descriptor instead.
+func (*SetLanguageResponse) Descriptor() ([]byte, []int) {
+	return file_steckwerk_v1_control_proto_rawDescGZIP(), []int{32}
+}
+
 var File_steckwerk_v1_control_proto protoreflect.FileDescriptor
 
 const file_steckwerk_v1_control_proto_rawDesc = "" +
@@ -1864,14 +1952,15 @@ const file_steckwerk_v1_control_proto_rawDesc = "" +
 	"\rLoginResponse\"\x0f\n" +
 	"\rLogoutRequest\"\x10\n" +
 	"\x0eLogoutResponse\"\x0e\n" +
-	"\fWatchRequest\"\x8a\x02\n" +
+	"\fWatchRequest\"\xa6\x02\n" +
 	"\rWatchResponse\x12+\n" +
 	"\x06agents\x18\x01 \x03(\v2\x13.steckwerk.v1.AgentR\x06agents\x12(\n" +
 	"\x05rules\x18\x02 \x03(\v2\x12.steckwerk.v1.RuleR\x05rules\x12%\n" +
 	"\x04pins\x18\x03 \x03(\v2\x11.steckwerk.v1.PinR\x04pins\x12+\n" +
 	"\x06events\x18\x04 \x03(\v2\x13.steckwerk.v1.EventR\x06events\x124\n" +
 	"\aprinter\x18\x05 \x01(\x0e2\x1a.steckwerk.v1.PrinterStateR\aprinter\x12\x18\n" +
-	"\aversion\x18\x06 \x01(\tR\aversion\"\xb3\x02\n" +
+	"\aversion\x18\x06 \x01(\tR\aversion\x12\x1a\n" +
+	"\blanguage\x18\a \x01(\tR\blanguage\"\xb3\x02\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -1953,7 +2042,10 @@ const file_steckwerk_v1_control_proto_rawDesc = "" +
 	"\x06active\x18\x02 \x01(\bR\x06active\x12\x14\n" +
 	"\x05force\x18\x03 \x01(\bR\x05force\"8\n" +
 	"\x11SwitchPinResponse\x12#\n" +
-	"\x03pin\x18\x01 \x01(\v2\x11.steckwerk.v1.PinR\x03pin*x\n" +
+	"\x03pin\x18\x01 \x01(\v2\x11.steckwerk.v1.PinR\x03pin\"0\n" +
+	"\x12SetLanguageRequest\x12\x1a\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\"\x15\n" +
+	"\x13SetLanguageResponse*x\n" +
 	"\fPrinterState\x12\x1d\n" +
 	"\x19PRINTER_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15PRINTER_STATE_UNKNOWN\x10\x01\x12\x16\n" +
@@ -1974,7 +2066,7 @@ const file_steckwerk_v1_control_proto_rawDesc = "" +
 	"\bPinState\x12\x19\n" +
 	"\x15PIN_STATE_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rPIN_STATE_OFF\x10\x01\x12\x10\n" +
-	"\fPIN_STATE_ON\x10\x022\x82\b\n" +
+	"\fPIN_STATE_ON\x10\x022\xd6\b\n" +
 	"\x0eControlService\x12@\n" +
 	"\x05Login\x12\x1a.steckwerk.v1.LoginRequest\x1a\x1b.steckwerk.v1.LoginResponse\x12C\n" +
 	"\x06Logout\x12\x1b.steckwerk.v1.LogoutRequest\x1a\x1c.steckwerk.v1.LogoutResponse\x12B\n" +
@@ -1991,7 +2083,8 @@ const file_steckwerk_v1_control_proto_rawDesc = "" +
 	"\rDisconnectUsb\x12\".steckwerk.v1.DisconnectUsbRequest\x1a#.steckwerk.v1.DisconnectUsbResponse\x12C\n" +
 	"\x06SetPin\x12\x1b.steckwerk.v1.SetPinRequest\x1a\x1c.steckwerk.v1.SetPinResponse\x12L\n" +
 	"\tDeletePin\x12\x1e.steckwerk.v1.DeletePinRequest\x1a\x1f.steckwerk.v1.DeletePinResponse\x12L\n" +
-	"\tSwitchPin\x12\x1e.steckwerk.v1.SwitchPinRequest\x1a\x1f.steckwerk.v1.SwitchPinResponseB\xb1\x01\n" +
+	"\tSwitchPin\x12\x1e.steckwerk.v1.SwitchPinRequest\x1a\x1f.steckwerk.v1.SwitchPinResponse\x12R\n" +
+	"\vSetLanguage\x12 .steckwerk.v1.SetLanguageRequest\x1a!.steckwerk.v1.SetLanguageResponseB\xb1\x01\n" +
 	"\x10com.steckwerk.v1B\fControlProtoP\x01Z>code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1;steckwerkv1\xa2\x02\x03SXX\xaa\x02\fSteckwerk.V1\xca\x02\fSteckwerk\\V1\xe2\x02\x18Steckwerk\\V1\\GPBMetadata\xea\x02\rSteckwerk::V1b\x06proto3"
 
 var (
@@ -2007,7 +2100,7 @@ func file_steckwerk_v1_control_proto_rawDescGZIP() []byte {
 }
 
 var file_steckwerk_v1_control_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_steckwerk_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_steckwerk_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_steckwerk_v1_control_proto_goTypes = []any{
 	(PrinterState)(0),              // 0: steckwerk.v1.PrinterState
 	(LinkState)(0),                 // 1: steckwerk.v1.LinkState
@@ -2044,11 +2137,13 @@ var file_steckwerk_v1_control_proto_goTypes = []any{
 	(*DeletePinResponse)(nil),      // 32: steckwerk.v1.DeletePinResponse
 	(*SwitchPinRequest)(nil),       // 33: steckwerk.v1.SwitchPinRequest
 	(*SwitchPinResponse)(nil),      // 34: steckwerk.v1.SwitchPinResponse
-	(*timestamppb.Timestamp)(nil),  // 35: google.protobuf.Timestamp
-	(*Hello)(nil),                  // 36: steckwerk.v1.Hello
-	(*GpioLine)(nil),               // 37: steckwerk.v1.GpioLine
-	(*UsbDevice)(nil),              // 38: steckwerk.v1.UsbDevice
-	(*GpioConfig)(nil),             // 39: steckwerk.v1.GpioConfig
+	(*SetLanguageRequest)(nil),     // 35: steckwerk.v1.SetLanguageRequest
+	(*SetLanguageResponse)(nil),    // 36: steckwerk.v1.SetLanguageResponse
+	(*timestamppb.Timestamp)(nil),  // 37: google.protobuf.Timestamp
+	(*Hello)(nil),                  // 38: steckwerk.v1.Hello
+	(*GpioLine)(nil),               // 39: steckwerk.v1.GpioLine
+	(*UsbDevice)(nil),              // 40: steckwerk.v1.UsbDevice
+	(*GpioConfig)(nil),             // 41: steckwerk.v1.GpioConfig
 }
 var file_steckwerk_v1_control_proto_depIdxs = []int32{
 	10, // 0: steckwerk.v1.WatchResponse.agents:type_name -> steckwerk.v1.Agent
@@ -2056,19 +2151,19 @@ var file_steckwerk_v1_control_proto_depIdxs = []int32{
 	13, // 2: steckwerk.v1.WatchResponse.pins:type_name -> steckwerk.v1.Pin
 	14, // 3: steckwerk.v1.WatchResponse.events:type_name -> steckwerk.v1.Event
 	0,  // 4: steckwerk.v1.WatchResponse.printer:type_name -> steckwerk.v1.PrinterState
-	35, // 5: steckwerk.v1.Agent.since:type_name -> google.protobuf.Timestamp
-	36, // 6: steckwerk.v1.Agent.hello:type_name -> steckwerk.v1.Hello
+	37, // 5: steckwerk.v1.Agent.since:type_name -> google.protobuf.Timestamp
+	38, // 6: steckwerk.v1.Agent.hello:type_name -> steckwerk.v1.Hello
 	11, // 7: steckwerk.v1.Agent.devices:type_name -> steckwerk.v1.Device
-	37, // 8: steckwerk.v1.Agent.lines:type_name -> steckwerk.v1.GpioLine
-	38, // 9: steckwerk.v1.Device.usb:type_name -> steckwerk.v1.UsbDevice
+	39, // 8: steckwerk.v1.Agent.lines:type_name -> steckwerk.v1.GpioLine
+	40, // 9: steckwerk.v1.Device.usb:type_name -> steckwerk.v1.UsbDevice
 	2,  // 10: steckwerk.v1.Device.action:type_name -> steckwerk.v1.RuleAction
 	1,  // 11: steckwerk.v1.Device.link:type_name -> steckwerk.v1.LinkState
-	35, // 12: steckwerk.v1.Device.since:type_name -> google.protobuf.Timestamp
+	37, // 12: steckwerk.v1.Device.since:type_name -> google.protobuf.Timestamp
 	2,  // 13: steckwerk.v1.Rule.action:type_name -> steckwerk.v1.RuleAction
-	39, // 14: steckwerk.v1.Pin.config:type_name -> steckwerk.v1.GpioConfig
+	41, // 14: steckwerk.v1.Pin.config:type_name -> steckwerk.v1.GpioConfig
 	3,  // 15: steckwerk.v1.Pin.state:type_name -> steckwerk.v1.PinState
-	35, // 16: steckwerk.v1.Event.time:type_name -> google.protobuf.Timestamp
-	35, // 17: steckwerk.v1.CreateJoinCodeResponse.expires:type_name -> google.protobuf.Timestamp
+	37, // 16: steckwerk.v1.Event.time:type_name -> google.protobuf.Timestamp
+	37, // 17: steckwerk.v1.CreateJoinCodeResponse.expires:type_name -> google.protobuf.Timestamp
 	12, // 18: steckwerk.v1.SetRuleRequest.rule:type_name -> steckwerk.v1.Rule
 	12, // 19: steckwerk.v1.SetRuleResponse.rule:type_name -> steckwerk.v1.Rule
 	13, // 20: steckwerk.v1.SetPinRequest.pin:type_name -> steckwerk.v1.Pin
@@ -2087,21 +2182,23 @@ var file_steckwerk_v1_control_proto_depIdxs = []int32{
 	29, // 33: steckwerk.v1.ControlService.SetPin:input_type -> steckwerk.v1.SetPinRequest
 	31, // 34: steckwerk.v1.ControlService.DeletePin:input_type -> steckwerk.v1.DeletePinRequest
 	33, // 35: steckwerk.v1.ControlService.SwitchPin:input_type -> steckwerk.v1.SwitchPinRequest
-	5,  // 36: steckwerk.v1.ControlService.Login:output_type -> steckwerk.v1.LoginResponse
-	7,  // 37: steckwerk.v1.ControlService.Logout:output_type -> steckwerk.v1.LogoutResponse
-	9,  // 38: steckwerk.v1.ControlService.Watch:output_type -> steckwerk.v1.WatchResponse
-	16, // 39: steckwerk.v1.ControlService.CreateJoinCode:output_type -> steckwerk.v1.CreateJoinCodeResponse
-	18, // 40: steckwerk.v1.ControlService.RemoveAgent:output_type -> steckwerk.v1.RemoveAgentResponse
-	20, // 41: steckwerk.v1.ControlService.SetAutoNew:output_type -> steckwerk.v1.SetAutoNewResponse
-	22, // 42: steckwerk.v1.ControlService.SetRule:output_type -> steckwerk.v1.SetRuleResponse
-	24, // 43: steckwerk.v1.ControlService.DeleteRule:output_type -> steckwerk.v1.DeleteRuleResponse
-	26, // 44: steckwerk.v1.ControlService.ConnectUsb:output_type -> steckwerk.v1.ConnectUsbResponse
-	28, // 45: steckwerk.v1.ControlService.DisconnectUsb:output_type -> steckwerk.v1.DisconnectUsbResponse
-	30, // 46: steckwerk.v1.ControlService.SetPin:output_type -> steckwerk.v1.SetPinResponse
-	32, // 47: steckwerk.v1.ControlService.DeletePin:output_type -> steckwerk.v1.DeletePinResponse
-	34, // 48: steckwerk.v1.ControlService.SwitchPin:output_type -> steckwerk.v1.SwitchPinResponse
-	36, // [36:49] is the sub-list for method output_type
-	23, // [23:36] is the sub-list for method input_type
+	35, // 36: steckwerk.v1.ControlService.SetLanguage:input_type -> steckwerk.v1.SetLanguageRequest
+	5,  // 37: steckwerk.v1.ControlService.Login:output_type -> steckwerk.v1.LoginResponse
+	7,  // 38: steckwerk.v1.ControlService.Logout:output_type -> steckwerk.v1.LogoutResponse
+	9,  // 39: steckwerk.v1.ControlService.Watch:output_type -> steckwerk.v1.WatchResponse
+	16, // 40: steckwerk.v1.ControlService.CreateJoinCode:output_type -> steckwerk.v1.CreateJoinCodeResponse
+	18, // 41: steckwerk.v1.ControlService.RemoveAgent:output_type -> steckwerk.v1.RemoveAgentResponse
+	20, // 42: steckwerk.v1.ControlService.SetAutoNew:output_type -> steckwerk.v1.SetAutoNewResponse
+	22, // 43: steckwerk.v1.ControlService.SetRule:output_type -> steckwerk.v1.SetRuleResponse
+	24, // 44: steckwerk.v1.ControlService.DeleteRule:output_type -> steckwerk.v1.DeleteRuleResponse
+	26, // 45: steckwerk.v1.ControlService.ConnectUsb:output_type -> steckwerk.v1.ConnectUsbResponse
+	28, // 46: steckwerk.v1.ControlService.DisconnectUsb:output_type -> steckwerk.v1.DisconnectUsbResponse
+	30, // 47: steckwerk.v1.ControlService.SetPin:output_type -> steckwerk.v1.SetPinResponse
+	32, // 48: steckwerk.v1.ControlService.DeletePin:output_type -> steckwerk.v1.DeletePinResponse
+	34, // 49: steckwerk.v1.ControlService.SwitchPin:output_type -> steckwerk.v1.SwitchPinResponse
+	36, // 50: steckwerk.v1.ControlService.SetLanguage:output_type -> steckwerk.v1.SetLanguageResponse
+	37, // [37:51] is the sub-list for method output_type
+	23, // [23:37] is the sub-list for method input_type
 	23, // [23:23] is the sub-list for extension type_name
 	23, // [23:23] is the sub-list for extension extendee
 	0,  // [0:23] is the sub-list for field type_name
@@ -2119,7 +2216,7 @@ func file_steckwerk_v1_control_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_steckwerk_v1_control_proto_rawDesc), len(file_steckwerk_v1_control_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   31,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

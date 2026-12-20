@@ -42,7 +42,7 @@ func Handler() http.Handler {
 			}
 		}
 		if _, err := fs.Stat(root, "index.html"); err != nil {
-			http.Error(w, "Die Weboberfläche wurde nicht mitgebaut (siehe CLAUDE.md).", http.StatusNotImplemented)
+			http.Error(w, "The web UI was not built into this binary (see CLAUDE.md).", http.StatusNotImplemented)
 			return
 		}
 		files.ServeHTTP(w, r)

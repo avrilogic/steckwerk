@@ -26,6 +26,7 @@ import (
 	"code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1/steckwerkv1connect"
 	"code.jeanavril.com/jean/steckwerk/internal/datalink"
 	"code.jeanavril.com/jean/steckwerk/internal/identity"
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 	"code.jeanavril.com/jean/steckwerk/internal/printer"
 	"code.jeanavril.com/jean/steckwerk/internal/vhci"
 )
@@ -197,12 +198,13 @@ func (r *rig) eventually(what string, ok func(s *v1.WatchResponse) bool) *v1.Wat
 
 // fakeAgent speaks the real protocol and fakes the Pi behind it.
 type fakeAgent struct {
-	r       *rig
-	id      identity.Agent
-	cancel  context.CancelFunc
-	stream  steckwerkv1connect.AgentServiceSessionClientStream
-	exports atomic.Int32
-	refuse  atomic.Bool
+	language string // last told by the server (mu)
+	r        *rig
+	id       identity.Agent
+	cancel   context.CancelFunc
+	stream   steckwerkv1connect.AgentServiceSessionClientStream
+	exports  atomic.Int32
+	refuse   atomic.Bool
 
 	mu      sync.Mutex
 	devices []*v1.UsbDevice
@@ -328,6 +330,8 @@ func (a *fakeAgent) do(ctx context.Context, m *v1.SessionResponse) error {
 			l := a.lines[c.GetOffset()]
 			l.Held, l.Config = true, c
 		}
+	case m.GetSetLanguage() != nil:
+		a.language = m.GetSetLanguage().GetLanguage()
 	case m.GetSwitchGpio() != nil:
 		a.lines[m.GetSwitchGpio().GetOffset()].Active = m.GetSwitchGpio().GetActive()
 	}
@@ -639,7 +643,7 @@ func TestMoonrakerSwitch(t *testing.T) {
 	expect("POST", "/pins/drucker/on", 200, `"state":"on"`)
 	expect("GET", "/pins/drucker", 200, `"state":"on"`)
 	r.moonraker.state.Store("printing")
-	expect("POST", "/pins/drucker/off", 409, `gedruckt`)
+	expect("POST", "/pins/drucker/off", 409, `print is running`)
 	expect("GET", "/pins/drucker", 200, `"state":"on"`)
 	expect("GET", "/pins/drucker/off", 405, "")
 	expect("GET", "/pins/nix", 404, "")
@@ -690,6 +694,41 @@ func TestMoonrakerHearsOfSwitching(t *testing.T) {
 	expect("Moonraker away", 2, v1.PinState_PIN_STATE_ON)
 	r.moonraker.state.Store("standby")
 	expect("Moonraker back", 3, v1.PinState_PIN_STATE_OFF)
+}
+
+func TestLanguage(t *testing.T) {
+	t.Cleanup(func() { _ = l10n.Set(l10n.EN) })
+	r := newRig(t)
+	a := r.join("3dp1")
+	a.connect()
+	newest := func(lang, text string) func(*v1.WatchResponse) bool {
+		return func(s *v1.WatchResponse) bool {
+			e := s.GetEvents()
+			return s.GetLanguage() == lang && len(e) > 0 && e[0].GetText() == text
+		}
+	}
+	r.eventually("English at first", newest("en", "3dp1 is connected"))
+	if _, err := r.control.SetLanguage(t.Context(), &v1.SetLanguageRequest{Language: "fr"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("French: %v", err)
+	}
+	if _, err := r.control.SetLanguage(t.Context(), &v1.SetLanguageRequest{Language: "de"}); err != nil {
+		t.Fatal(err)
+	}
+	r.eventually("earlier events in German too", newest("de", "3dp1 ist verbunden"))
+	r.eventually("agent told", func(*v1.WatchResponse) bool {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		return a.language == "de"
+	})
+	if _, err := r.control.SwitchPin(t.Context(), &v1.SwitchPinRequest{PinId: "nix"}); err == nil || !strings.Contains(err.Error(), "gibt es nicht mehr") {
+		t.Errorf("error not in German: %v", err)
+	}
+	_ = l10n.Set(l10n.EN)
+	r.stop()
+	r.start()
+	if l10n.Get() != l10n.DE {
+		t.Error("the language did not survive a restart")
+	}
 }
 
 func TestFailuresAreShownAndRetried(t *testing.T) {

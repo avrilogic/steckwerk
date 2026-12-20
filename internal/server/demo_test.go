@@ -30,13 +30,15 @@ func TestDemo(t *testing.T) {
 	}
 	a.lines[23].UsedBy = "sysfs"
 	a.connect(
-		&v1.UsbDevice{BusId: "1-1", VendorId: 0x0424, ProductId: 0x9512, DevId: 65538, ProtectedReason: "USB-Hub", State: v1.UsbState_USB_STATE_LOCAL},
-		&v1.UsbDevice{BusId: "1-1.1", VendorId: 0x0424, ProductId: 0xec00, DevId: 65539, ProtectedReason: "Netzwerk des Pi", State: v1.UsbState_USB_STATE_LOCAL},
+		&v1.UsbDevice{BusId: "1-1", VendorId: 0x0424, ProductId: 0x9512, DevId: 65538, ProtectedReason: "USB hub", State: v1.UsbState_USB_STATE_LOCAL},
+		&v1.UsbDevice{BusId: "1-1.1", VendorId: 0x0424, ProductId: 0xec00, DevId: 65539, ProtectedReason: "network of the Pi", State: v1.UsbState_USB_STATE_LOCAL},
 		&v1.UsbDevice{BusId: "1-1.2", VendorId: 0x1902, ProductId: 0x8301, DevId: 65541, Product: "HD camera", Video: true, State: v1.UsbState_USB_STATE_LOCAL},
 		dev("1-1.3", 65540),
 		&v1.UsbDevice{BusId: "1-1.4", VendorId: 0x10c4, ProductId: 0xea60, DevId: 65542, Speed: 2, State: v1.UsbState_USB_STATE_LOCAL},
 	)
-	r.rule(a.id.AgentID, "1-1.3", auto)
+	if _, err := r.control.SetRule(t.Context(), &v1.SetRuleRequest{Rule: &v1.Rule{AgentId: a.id.AgentID, VendorId: 0x1a86, ProductId: 0x7523, BusId: "1-1.3", Action: auto, Name: "Printer"}}); err != nil {
+		t.Fatal(err)
+	}
 	// Ping like the real agent, or the server ends the session after 30 s.
 	go func() {
 		for range time.Tick(10 * time.Second) {
@@ -46,8 +48,8 @@ func TestDemo(t *testing.T) {
 		}
 	}()
 	for _, p := range []*v1.Pin{
-		{Name: "Drucker-Netzteil", LockWhilePrinting: true, Config: &v1.GpioConfig{Offset: 23, Direction: v1.GpioDirection_GPIO_DIRECTION_OUTPUT, ActiveLow: true}},
-		{Name: "Licht", Config: &v1.GpioConfig{Offset: 24, Direction: v1.GpioDirection_GPIO_DIRECTION_OUTPUT}},
+		{Name: "Printer power", LockWhilePrinting: true, Config: &v1.GpioConfig{Offset: 23, Direction: v1.GpioDirection_GPIO_DIRECTION_OUTPUT, ActiveLow: true}},
+		{Name: "Light", Config: &v1.GpioConfig{Offset: 24, Direction: v1.GpioDirection_GPIO_DIRECTION_OUTPUT}},
 	} {
 		p.AgentId = a.id.AgentID
 		res, err := r.control.SetPin(t.Context(), &v1.SetPinRequest{Pin: p})

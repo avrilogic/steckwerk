@@ -16,6 +16,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/unix"
+
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 )
 
 // Consumer is the name the kernel shows for our lines.
@@ -157,7 +159,7 @@ func (c *Chip) Close() error { return c.f.Close() }
 func (c *Chip) Lines() ([]Info, error) {
 	var ci chipInfo
 	if err := ioctl(int(c.f.Fd()), reqChipInfo, unsafe.Pointer(&ci)); err != nil {
-		return nil, fmt.Errorf("GPIO-Chip lesen: %w", err)
+		return nil, fmt.Errorf(l10n.T("reading the GPIO chip: %w", "GPIO-Chip lesen: %w"), err)
 	}
 	out := make([]Info, 0, ci.Lines)
 	for i := range ci.Lines {
@@ -173,7 +175,7 @@ func (c *Chip) Lines() ([]Info, error) {
 func (c *Chip) info(offset uint32) (Info, error) {
 	li := lineInfo{Offset: offset}
 	if err := ioctl(int(c.f.Fd()), reqLineInfo, unsafe.Pointer(&li)); err != nil {
-		return Info{}, fmt.Errorf("GPIO %d lesen: %w", offset, err)
+		return Info{}, fmt.Errorf(l10n.T("reading GPIO %d: %w", "GPIO %d lesen: %w"), offset, err)
 	}
 	info := Info{
 		Offset:   offset,
@@ -210,7 +212,7 @@ func (c *Chip) Request(offset uint32, cfg Config, initial bool) (*Line, error) {
 	}
 	if err != nil {
 		l.Close()
-		return nil, fmt.Errorf("GPIO %d übernehmen: %w", offset, err)
+		return nil, fmt.Errorf(l10n.T("taking over GPIO %d: %w", "GPIO %d übernehmen: %w"), offset, err)
 	}
 	l.cfg = cfg
 	return l, nil
@@ -222,9 +224,9 @@ func (c *Chip) request(offset uint32, cfg Config, lc lineConfig) (*Line, error) 
 	copy(r.Consumer[:len(r.Consumer)-1], Consumer)
 	if err := ioctl(int(c.f.Fd()), reqGetLine, unsafe.Pointer(&r)); err != nil {
 		if errors.Is(err, unix.EBUSY) {
-			return nil, fmt.Errorf("GPIO %d wird schon benutzt", offset)
+			return nil, fmt.Errorf(l10n.T("GPIO %d is already in use", "GPIO %d wird schon benutzt"), offset)
 		}
-		return nil, fmt.Errorf("GPIO %d holen: %w", offset, err)
+		return nil, fmt.Errorf(l10n.T("requesting GPIO %d: %w", "GPIO %d holen: %w"), offset, err)
 	}
 	unix.CloseOnExec(int(r.FD))
 	return &Line{fd: int(r.FD), cfg: cfg}, nil
@@ -247,7 +249,7 @@ type Line struct {
 func Adopt(fd int, cfg Config) (*Line, error) {
 	l := &Line{fd: fd, cfg: cfg}
 	if _, err := l.Active(); err != nil {
-		return nil, fmt.Errorf("übergebene GPIO-Leitung ist unbrauchbar: %w", err)
+		return nil, fmt.Errorf(l10n.T("the handed-over GPIO line is unusable: %w", "übergebene GPIO-Leitung ist unbrauchbar: %w"), err)
 	}
 	return l, nil
 }
@@ -270,7 +272,7 @@ func (l *Line) Active() (bool, error) {
 // Set switches an output.
 func (l *Line) Set(active bool) error {
 	if !l.cfg.Output {
-		return errors.New("der GPIO ist ein Eingang")
+		return errors.New(l10n.T("the GPIO is an input", "der GPIO ist ein Eingang"))
 	}
 	v := lineValues{Bits: bit(active), Mask: 1}
 	return ioctl(l.fd, reqSetValues, unsafe.Pointer(&v))

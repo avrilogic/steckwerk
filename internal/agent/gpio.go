@@ -16,6 +16,7 @@ import (
 	v1 "code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1"
 	"code.jeanavril.com/jean/steckwerk/internal/gpio"
 	"code.jeanavril.com/jean/steckwerk/internal/identity"
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 	"code.jeanavril.com/jean/steckwerk/internal/sd"
 )
 
@@ -88,13 +89,13 @@ func (p *pins) adopt(kept map[string]int) {
 	}
 	chip, err := gpio.Open(p.chip)
 	if err != nil {
-		p.log.Error("GPIOs nicht übernommen", "err", err)
+		p.log.Error("GPIOs not adopted", "err", err)
 		return
 	}
 	defer chip.Close()
 	infos, err := chip.Lines()
 	if err != nil {
-		p.log.Error("GPIOs nicht übernommen", "err", err)
+		p.log.Error("GPIOs not adopted", "err", err)
 		return
 	}
 	for offset, fd := range offsets {
@@ -103,18 +104,18 @@ func (p *pins) adopt(kept map[string]int) {
 		}
 		line, err := gpio.Adopt(fd, infos[offset].Config)
 		if err != nil {
-			p.log.Error("GPIO nicht übernommen", "gpio", offset, "err", err)
+			p.log.Error("GPIO not adopted", "gpio", offset, "err", err)
 			continue
 		}
 		p.lines[offset] = line
-		p.log.Info("GPIO ohne Unterbrechung übernommen", "gpio", offset)
+		p.log.Info("GPIO adopted without interruption", "gpio", offset)
 	}
 }
 
 // set makes wanted the complete list of lines.
 func (p *pins) set(wanted []pinConfig) error {
 	if len(wanted) > sd.MaxStored {
-		return fmt.Errorf("höchstens %d GPIOs", sd.MaxStored)
+		return fmt.Errorf(l10n.T("at most %d GPIOs", "höchstens %d GPIOs"), sd.MaxStored)
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -123,7 +124,7 @@ func (p *pins) set(wanted []pinConfig) error {
 		p.wanted[w.Offset] = w
 	}
 	if err := identity.WriteJSON(p.file, p.wanted); err != nil {
-		p.log.Error("GPIO-Liste speichern", "err", err)
+		p.log.Error("saving the GPIO list", "err", err)
 	}
 	for offset, line := range p.lines {
 		if _, ok := p.wanted[offset]; ok {
@@ -131,10 +132,10 @@ func (p *pins) set(wanted []pinConfig) error {
 		}
 		delete(p.lines, offset)
 		if err := p.store.Forget(fdName(offset)); err != nil && !errors.Is(err, sd.ErrNoSystemd) {
-			p.log.Error("GPIO bei systemd abmelden", "gpio", offset, "err", err)
+			p.log.Error("removing the GPIO from systemd", "gpio", offset, "err", err)
 		}
 		line.Close()
-		p.log.Info("GPIO freigegeben", "gpio", offset)
+		p.log.Info("GPIO released", "gpio", offset)
 	}
 	p.apply()
 	var all []string
@@ -171,7 +172,7 @@ func (p *pins) apply() {
 func (p *pins) applyOne(chip **gpio.Chip, offset uint32, w pinConfig) error {
 	if line := p.lines[offset]; line != nil {
 		if err := line.Reconfigure(w.gpio(), w.InitialActive); err != nil {
-			return fmt.Errorf("GPIO %d umstellen: %w", offset, err)
+			return fmt.Errorf(l10n.T("changing GPIO %d: %w", "GPIO %d umstellen: %w"), offset, err)
 		}
 		return nil
 	}
@@ -189,14 +190,14 @@ func (p *pins) applyOne(chip **gpio.Chip, offset uint32, w pinConfig) error {
 	p.lines[offset] = line
 	err = p.store.Keep(fdName(offset), line.FD())
 	if errors.Is(err, sd.ErrNoSystemd) {
-		p.log.Warn("ohne systemd hält niemand den GPIO fest, wenn der Agent endet", "gpio", offset)
+		p.log.Warn("without systemd nobody holds the GPIO when the agent ends", "gpio", offset)
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("GPIO %d würde einen Neustart des Agenten nicht überstehen: %w", offset, err)
+		return fmt.Errorf(l10n.T("GPIO %d would not survive a restart of the agent: %w", "GPIO %d würde einen Neustart des Agenten nicht überstehen: %w"), offset, err)
 	}
 	active, _ := line.Active()
-	p.log.Info("GPIO geholt", "gpio", offset, "active", active)
+	p.log.Info("GPIO taken", "gpio", offset, "active", active)
 	return nil
 }
 
@@ -205,12 +206,12 @@ func (p *pins) switchTo(offset uint32, active bool) error {
 	defer p.mu.Unlock()
 	line := p.lines[offset]
 	if line == nil {
-		return fmt.Errorf("GPIO %d wird nicht gehalten", offset)
+		return fmt.Errorf(l10n.T("GPIO %d is not held", "GPIO %d wird nicht gehalten"), offset)
 	}
 	if err := line.Set(active); err != nil {
 		return err
 	}
-	p.log.Info("GPIO geschaltet", "gpio", offset, "active", active)
+	p.log.Info("GPIO switched", "gpio", offset, "active", active)
 	return nil
 }
 
@@ -228,7 +229,7 @@ func (p *pins) report() []*v1.GpioLine {
 	defer chip.Close()
 	infos, err := chip.Lines()
 	if err != nil {
-		p.log.Error("GPIOs lesen", "err", err)
+		p.log.Error("reading GPIOs", "err", err)
 		return nil
 	}
 	out := make([]*v1.GpioLine, 0, len(infos))

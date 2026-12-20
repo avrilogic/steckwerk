@@ -6,6 +6,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -20,11 +21,30 @@ import (
 	"golang.org/x/term"
 
 	"code.jeanavril.com/jean/steckwerk/internal/agent"
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 	"code.jeanavril.com/jean/steckwerk/internal/server"
 	"code.jeanavril.com/jean/steckwerk/internal/version"
 )
 
-const usage = `steckwerk reicht USB-Geräte und GPIOs von einem Raspberry Pi an eine VM weiter.
+const usageEN = `steckwerk passes USB devices and GPIOs from a Raspberry Pi to a VM.
+
+On the VM:
+  steckwerk server       start the server (usually systemd does that)
+  steckwerk password     set the password of the web UI
+  steckwerk join-code    print a join code for a new agent
+
+On the Pi:
+  steckwerk join         join the server with a join code
+  steckwerk agent        start the agent (usually systemd does that)
+
+  steckwerk version
+
+"steckwerk <command> -h" shows the settings. Each one also works as an
+environment variable, e.g. STECKWERK_WEB for -web. The language (en or de)
+is chosen in the web UI; STECKWERK_LANG sets it for the command line.
+`
+
+const usageDE = `steckwerk reicht USB-Geräte und GPIOs von einem Raspberry Pi an eine VM weiter.
 
 Auf der VM:
   steckwerk server       Server starten (macht sonst systemd)
@@ -38,18 +58,39 @@ Auf dem Pi:
   steckwerk version
 
 "steckwerk <Befehl> -h" zeigt die Einstellungen. Jede geht auch als
-Umgebungsvariable, z. B. STECKWERK_WEB für -web.
+Umgebungsvariable, z. B. STECKWERK_WEB für -web. Die Sprache (en oder de)
+wählt man in der Weboberfläche, STECKWERK_LANG setzt sie für die Befehlszeile.
 `
 
+func usage() string { return l10n.T(usageEN, usageDE) }
+
+// pickLanguage sets the language of the command line: STECKWERK_LANG, else
+// what was chosen in the web UI, as far as this machine knows it.
+func pickLanguage() {
+	if l10n.Set(os.Getenv("STECKWERK_LANG")) == nil {
+		return
+	}
+	var st struct {
+		Language string `json:"language"`
+	}
+	if b, err := os.ReadFile("/var/lib/steckwerk/state.json"); err == nil && json.Unmarshal(b, &st) == nil && l10n.Set(st.Language) == nil {
+		return
+	}
+	if b, err := os.ReadFile("/var/lib/steckwerk-agent/language"); err == nil {
+		_ = l10n.Set(strings.TrimSpace(string(b)))
+	}
+}
+
 func main() {
+	pickLanguage()
 	if len(os.Args) < 2 {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(os.Stderr, usage())
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1], os.Args[2:]); err != nil {
-		fmt.Fprintln(os.Stderr, "Fehler:", err)
+		fmt.Fprintln(os.Stderr, l10n.T("Error:", "Fehler:"), err)
 		os.Exit(1)
 	}
 }
@@ -84,7 +125,7 @@ func run(ctx context.Context, command string, args []string) error {
 		if err := server.SetPassword(cfg.StateDir, pw); err != nil {
 			return err
 		}
-		fmt.Println("Passwort gesetzt. Alle Anmeldungen im Browser sind damit beendet.")
+		fmt.Println(l10n.T("Password set. Everybody signed in with a browser is signed out now.", "Passwort gesetzt. Alle Anmeldungen im Browser sind damit beendet."))
 		return nil
 	case "join-code":
 		cfg, err := serverConfig(command, args)
@@ -95,7 +136,7 @@ func run(ctx context.Context, command string, args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(os.Stderr, "Gilt einmal und bis %s. Auf dem Pi eingeben: sudo steckwerk join\n", expires.Format("15:04"))
+		fmt.Fprintf(os.Stderr, l10n.T("Valid once, until %s. On the Pi, enter: sudo steckwerk join\n", "Gilt einmal und bis %s. Auf dem Pi eingeben: sudo steckwerk join\n"), expires.Format("15:04"))
 		fmt.Println(code)
 		return nil
 	case "agent":
@@ -109,7 +150,7 @@ func run(ctx context.Context, command string, args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprint(os.Stderr, "Beitrittscode: ")
+		fmt.Fprint(os.Stderr, l10n.T("Join code: ", "Beitrittscode: "))
 		code, err := bufio.NewReader(os.Stdin).ReadString('\n')
 		if err != nil && !errors.Is(err, io.EOF) {
 			return err
@@ -119,16 +160,16 @@ func run(ctx context.Context, command string, args []string) error {
 		if err := agent.Join(ctx, cfg, code); err != nil {
 			return err
 		}
-		fmt.Fprintln(os.Stderr, "Beigetreten.")
+		fmt.Fprintln(os.Stderr, l10n.T("Joined.", "Beigetreten."))
 		return nil
 	case "version":
 		fmt.Println(version.Version)
 		return nil
 	case "help", "-h", "--help":
-		fmt.Print(usage)
+		fmt.Print(usage())
 		return nil
 	}
-	return fmt.Errorf("unbekannter Befehl %q, siehe: steckwerk help", command)
+	return fmt.Errorf(l10n.T("unknown command %q, see: steckwerk help", "unbekannter Befehl %q, siehe: steckwerk help"), command)
 }
 
 // parse reads args; every flag -x-y defaults to STECKWERK_X_Y if that is set.
@@ -149,7 +190,7 @@ func parse(command string, args []string, define func(*flag.FlagSet)) error {
 		return err
 	}
 	if fs.NArg() > 0 {
-		return fmt.Errorf("unerwartet: %q", fs.Arg(0))
+		return fmt.Errorf(l10n.T("unexpected: %q", "unerwartet: %q"), fs.Arg(0))
 	}
 	return nil
 }
@@ -158,14 +199,14 @@ func serverConfig(command string, args []string) (server.Config, error) {
 	var c server.Config
 	host, _ := os.Hostname()
 	err := parse(command, args, func(fs *flag.FlagSet) {
-		fs.StringVar(&c.StateDir, "state", "/var/lib/steckwerk", "Ordner für Regeln, Passwort und Schlüssel")
-		fs.StringVar(&c.RuntimeDir, "run", "/run/steckwerk", "Ordner für laufende Verbindungen")
-		fs.StringVar(&c.PublicHost, "host", host, "Name, unter dem die Agenten diese Maschine erreichen")
-		fs.StringVar(&c.AgentAddr, "agents", ":7240", "Adresse für die Steuerung der Agenten (TLS)")
-		fs.StringVar(&c.DataAddr, "data", ":7241", "Adresse für die USB-Daten")
-		fs.StringVar(&c.WebAddr, "web", ":7242", "Adresse der Weboberfläche")
-		fs.StringVar(&c.LocalAddr, "local", "127.0.0.1:7243", "Adresse für Moonraker, nur auf dieser Maschine")
-		fs.StringVar(&c.Moonraker, "moonraker", "http://127.0.0.1:7125", "Adresse von Moonraker, leer = keine Sperre beim Drucken")
+		fs.StringVar(&c.StateDir, "state", "/var/lib/steckwerk", l10n.T("directory for rules, password and keys", "Ordner für Regeln, Passwort und Schlüssel"))
+		fs.StringVar(&c.RuntimeDir, "run", "/run/steckwerk", l10n.T("directory for current links", "Ordner für laufende Verbindungen"))
+		fs.StringVar(&c.PublicHost, "host", host, l10n.T("name under which the agents reach this machine", "Name, unter dem die Agenten diese Maschine erreichen"))
+		fs.StringVar(&c.AgentAddr, "agents", ":7240", l10n.T("address for controlling the agents (TLS)", "Adresse für die Steuerung der Agenten (TLS)"))
+		fs.StringVar(&c.DataAddr, "data", ":7241", l10n.T("address for the USB data", "Adresse für die USB-Daten"))
+		fs.StringVar(&c.WebAddr, "web", ":7242", l10n.T("address of the web UI", "Adresse der Weboberfläche"))
+		fs.StringVar(&c.LocalAddr, "local", "127.0.0.1:7243", l10n.T("address for Moonraker, on this machine only", "Adresse für Moonraker, nur auf dieser Maschine"))
+		fs.StringVar(&c.Moonraker, "moonraker", "http://127.0.0.1:7125", l10n.T("address of Moonraker; empty = no lock while printing", "Adresse von Moonraker, leer = keine Sperre beim Drucken"))
 	})
 	return c, err
 }
@@ -173,8 +214,8 @@ func serverConfig(command string, args []string) (server.Config, error) {
 func agentConfig(command string, args []string) (agent.Config, error) {
 	c := agent.Config{Root: "/"}
 	err := parse(command, args, func(fs *flag.FlagSet) {
-		fs.StringVar(&c.StateDir, "state", "/var/lib/steckwerk-agent", "Ordner für Token und GPIO-Liste")
-		fs.StringVar(&c.RuntimeDir, "run", "/run/steckwerk-agent", "Ordner für laufende Verbindungen")
+		fs.StringVar(&c.StateDir, "state", "/var/lib/steckwerk-agent", l10n.T("directory for token and GPIO list", "Ordner für Token und GPIO-Liste"))
+		fs.StringVar(&c.RuntimeDir, "run", "/run/steckwerk-agent", l10n.T("directory for current links", "Ordner für laufende Verbindungen"))
 		fs.StringVar(&c.GPIOChip, "gpiochip", "/dev/gpiochip0", "GPIO-Chip")
 	})
 	return c, err
@@ -190,9 +231,9 @@ func newPassword() (string, error) {
 		}
 		return strings.TrimRight(line, "\r\n"), nil
 	}
-	fmt.Fprint(os.Stderr, "Neues Passwort: ")
+	fmt.Fprint(os.Stderr, l10n.T("New password: ", "Neues Passwort: "))
 	a, err := term.ReadPassword(fd)
-	fmt.Fprint(os.Stderr, "\nNoch einmal: ")
+	fmt.Fprint(os.Stderr, l10n.T("\nAgain: ", "\nNoch einmal: "))
 	if err != nil {
 		return "", err
 	}
@@ -202,7 +243,7 @@ func newPassword() (string, error) {
 		return "", err
 	}
 	if string(a) != string(b) {
-		return "", errors.New("die Eingaben sind verschieden")
+		return "", errors.New(l10n.T("the entries differ", "die Eingaben sind verschieden"))
 	}
 	return string(a), nil
 }

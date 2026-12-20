@@ -27,6 +27,9 @@ service ControlService {
   rpc SetPin(SetPinRequest) returns (SetPinResponse);
   rpc DeletePin(DeletePinRequest) returns (DeletePinResponse);
   rpc SwitchPin(SwitchPinRequest) returns (SwitchPinResponse);
+
+  // Language of the web UI and of all messages, for the whole installation.
+  rpc SetLanguage(SetLanguageRequest) returns (SetLanguageResponse);
 }
 
 message LoginRequest {
@@ -44,6 +47,7 @@ message WatchResponse {
   repeated Event events = 4; // newest first
   PrinterState printer = 5;
   string version = 6;
+  string language = 7; // "en" or "de"
 }
 
 enum PrinterState {
@@ -182,3 +186,8 @@ message SwitchPinRequest {
 message SwitchPinResponse {
   Pin pin = 1;
 }
+
+message SetLanguageRequest {
+  string language = 1; // "en" or "de"
+}
+message SetLanguageResponse {}

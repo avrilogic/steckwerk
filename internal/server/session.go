@@ -16,6 +16,7 @@ import (
 	v1 "code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1"
 	"code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1/steckwerkv1connect"
 	"code.jeanavril.com/jean/steckwerk/internal/identity"
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 )
 
 // silentAfter ends a session without any message; agents ping every 10 s.
@@ -32,7 +33,7 @@ type session struct {
 	waiting map[uint64]chan error
 }
 
-var errGone = errors.New("der Agent ist nicht verbunden")
+var errGone error = l10n.Error{EN: "the agent is not connected", DE: "der Agent ist nicht verbunden"}
 
 func (s *session) send(m *v1.SessionResponse) error {
 	s.mu.Lock()
@@ -65,7 +66,7 @@ func (s *session) command(ctx context.Context, m *v1.SessionResponse) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-time.After(commandLimit):
-		return errors.New("der Agent antwortet nicht")
+		return errors.New(l10n.T("the agent does not answer", "der Agent antwortet nicht"))
 	}
 }
 
@@ -99,10 +100,10 @@ type agentService struct{ c *core }
 func (a agentService) Join(ctx context.Context, req *v1.JoinRequest) (*v1.JoinResponse, error) {
 	name := strings.TrimSpace(req.GetHostname())
 	if name == "" || len(name) > 64 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "Name des Rechners fehlt")
+		return nil, connect.NewError(connect.CodeInvalidArgument, l10n.T("host name missing", "Name des Rechners fehlt"))
 	}
 	if !useJoinCode(a.c.stateDir, req.GetCode()) {
-		return nil, connect.NewError(connect.CodePermissionDenied, "der Beitrittscode ist abgelaufen oder schon benutzt")
+		return nil, connect.NewError(connect.CodePermissionDenied, l10n.T("the join code has expired or was used already", "der Beitrittscode ist abgelaufen oder schon benutzt"))
 	}
 	token := identity.Secret()
 	c := a.c
@@ -117,7 +118,7 @@ func (a agentService) Join(ctx context.Context, req *v1.JoinRequest) (*v1.JoinRe
 				sa.TokenHash = old
 				return nil, internal(err)
 			}
-			c.event(false, "%s ist neu beigetreten", name)
+			c.event(false, l10n.F("%s joined again", "%s ist neu beigetreten", name))
 			return &v1.JoinResponse{AgentId: sa.ID, Token: token}, nil
 		}
 	}
@@ -128,7 +129,7 @@ func (a agentService) Join(ctx context.Context, req *v1.JoinRequest) (*v1.JoinRe
 		return nil, internal(err)
 	}
 	c.agents[id] = &agentState{since: time.Now()}
-	c.event(false, "%s ist beigetreten", name)
+	c.event(false, l10n.F("%s joined", "%s ist beigetreten", name))
 	return &v1.JoinResponse{AgentId: id, Token: token}, nil
 }
 
@@ -137,7 +138,7 @@ func internal(err error) error { return connect.NewError(connect.CodeInternal, e
 func (a agentService) authenticate(ctx context.Context) (string, error) {
 	info, ok := connect.CallInfoForServerContext(ctx)
 	if !ok {
-		return "", connect.NewError(connect.CodeUnauthenticated, "Token fehlt")
+		return "", connect.NewError(connect.CodeUnauthenticated, l10n.T("token missing", "Token fehlt"))
 	}
 	token, ok := strings.CutPrefix(info.RequestHeader().Get("Authorization"), "Bearer ")
 	if ok {
@@ -149,7 +150,7 @@ func (a agentService) authenticate(ctx context.Context) (string, error) {
 			}
 		}
 	}
-	return "", connect.NewError(connect.CodeUnauthenticated, "unbekanntes Token, der Agent muss neu beitreten")
+	return "", connect.NewError(connect.CodeUnauthenticated, l10n.T("unknown token, the agent has to join again", "unbekanntes Token, der Agent muss neu beitreten"))
 }
 
 func (a agentService) Session(ctx context.Context, stream steckwerkv1connect.AgentServiceSessionServerStream) error {
@@ -162,13 +163,13 @@ func (a agentService) Session(ctx context.Context, stream steckwerkv1connect.Age
 		return err
 	}
 	if first.GetHello() == nil {
-		return connect.NewError(connect.CodeInvalidArgument, "die erste Nachricht muss Hello sein")
+		return connect.NewError(connect.CodeInvalidArgument, l10n.T("the first message must be Hello", "die erste Nachricht muss Hello sein"))
 	}
 	ctx, end := context.WithCancelCause(ctx)
 	defer end(nil)
 	s := &session{agentID: id, stream: stream, end: end, waiting: map[uint64]chan error{}}
 	if !a.c.opened(ctx, s, first.GetHello()) {
-		return connect.NewError(connect.CodeUnauthenticated, "der Agent wurde entfernt")
+		return connect.NewError(connect.CodeUnauthenticated, l10n.T("the agent was removed", "der Agent wurde entfernt"))
 	}
 	defer a.c.closed(s)
 	defer s.close()
@@ -197,7 +198,7 @@ func (a agentService) Session(ctx context.Context, stream steckwerkv1connect.Age
 		case <-ctx.Done():
 			return nil
 		case <-silent.C:
-			return connect.NewError(connect.CodeDeadlineExceeded, "der Agent schweigt")
+			return connect.NewError(connect.CodeDeadlineExceeded, l10n.T("the agent is silent", "der Agent schweigt"))
 		case m := <-msgs:
 			silent.Reset(silentAfter)
 			switch {
@@ -224,10 +225,10 @@ func (c *core) opened(ctx context.Context, s *session, hello *v1.Hello) bool {
 		return false
 	}
 	if a.session != nil {
-		a.session.end(errors.New("durch eine neue Sitzung ersetzt"))
+		a.session.end(errors.New(l10n.T("replaced by a new session", "durch eine neue Sitzung ersetzt")))
 	} else {
 		a.since = time.Now()
-		c.event(false, "%s ist verbunden", c.agentName(s.agentID))
+		c.event(false, l10n.F("%s is connected", "%s ist verbunden", c.agentName(s.agentID)))
 	}
 	a.session, a.hello, a.usbKnown = s, hello, false
 	if info, ok := connect.CallInfoForServerContext(ctx); ok {
@@ -238,6 +239,7 @@ func (c *core) opened(ctx context.Context, s *session, hello *v1.Hello) bool {
 			at.next, at.fails = time.Time{}, 0
 		}
 	}
+	c.pushLanguage(ctx, s)
 	c.pushPins(ctx, s)
 	c.changed()
 	return true
@@ -249,6 +251,17 @@ func peer(info *connect.CallInfo) string {
 		return info.PeerAddr
 	}
 	return host
+}
+
+// pushLanguage tells the agent how to word its messages (c.mu held).
+func (c *core) pushLanguage(ctx context.Context, s *session) {
+	set := &v1.SetLanguage{Language: l10n.Get()}
+	c.background(func() {
+		err := s.command(ctx, &v1.SessionResponse{Command: &v1.SessionResponse_SetLanguage{SetLanguage: set}})
+		if err != nil && !errors.Is(err, errGone) && ctx.Err() == nil {
+			c.log.Warn("language not passed on", "agent", s.agentID, "err", err)
+		}
+	})
 }
 
 // pushPins tells the agent which lines to hold (c.mu held).
@@ -264,7 +277,7 @@ func (c *core) pushPins(ctx context.Context, s *session) {
 		if err != nil && !errors.Is(err, errGone) && ctx.Err() == nil {
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			c.event(true, "%s: %v", c.agentName(s.agentID), err)
+			c.event(true, l10n.F("%s: %v", "%s: %v", c.agentName(s.agentID), err))
 		}
 	})
 }
@@ -278,7 +291,7 @@ func (c *core) closed(s *session) {
 	}
 	// The USB links stay as they are. They do not depend on this session.
 	a.session, a.since = nil, time.Now()
-	c.event(true, "%s ist nicht mehr verbunden", c.agentName(s.agentID))
+	c.event(true, l10n.F("%s is no longer connected", "%s ist nicht mehr verbunden", c.agentName(s.agentID)))
 }
 
 func (c *core) gotDevices(s *session, devices []*v1.UsbDevice) {
@@ -308,12 +321,12 @@ func (c *core) reportPlugged(agentID string, before, after []*v1.UsbDevice) {
 	}
 	for _, d := range before {
 		if !has(after, d) {
-			c.event(false, "%s an %s abgezogen", c.deviceName(agentID, d), d.GetBusId())
+			c.event(false, l10n.F("%s unplugged from %s", "%s an %s abgezogen", c.deviceName(agentID, d), d.GetBusId()))
 		}
 	}
 	for _, d := range after {
 		if !has(before, d) {
-			c.event(false, "%s an %s eingesteckt", c.deviceName(agentID, d), d.GetBusId())
+			c.event(false, l10n.F("%s plugged into %s", "%s an %s eingesteckt", c.deviceName(agentID, d), d.GetBusId()))
 		}
 	}
 }
@@ -333,10 +346,10 @@ func (c *core) gotLines(s *session, lines []*v1.GpioLine) {
 func (c *core) agentSession(id string) (*session, error) {
 	a := c.agents[id]
 	if a == nil {
-		return nil, connect.NewError(connect.CodeNotFound, "diesen Agenten gibt es nicht")
+		return nil, connect.NewError(connect.CodeNotFound, l10n.T("this agent does not exist", "diesen Agenten gibt es nicht"))
 	}
 	if a.session == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Sprintf("%s ist nicht verbunden", c.agentName(id)))
+		return nil, connect.NewError(connect.CodeUnavailable, fmt.Sprintf(l10n.T("%s is not connected", "%s ist nicht verbunden"), c.agentName(id)))
 	}
 	return a.session, nil
 }

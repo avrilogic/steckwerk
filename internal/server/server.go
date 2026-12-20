@@ -23,6 +23,7 @@ import (
 	"code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1/steckwerkv1connect"
 	"code.jeanavril.com/jean/steckwerk/internal/datalink"
 	"code.jeanavril.com/jean/steckwerk/internal/identity"
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 	"code.jeanavril.com/jean/steckwerk/internal/printer"
 	"code.jeanavril.com/jean/steckwerk/internal/vhci"
 	"code.jeanavril.com/jean/steckwerk/internal/webui"
@@ -67,7 +68,7 @@ func Run(ctx context.Context, log *slog.Logger, cfg Config) error {
 	}
 	host, _, err := net.SplitHostPort(cfg.LocalAddr)
 	if err != nil || !net.ParseIP(host).IsLoopback() {
-		return fmt.Errorf("die Adresse für Moonraker (%s) muss auf dieser Maschine bleiben, z. B. 127.0.0.1:7243", cfg.LocalAddr)
+		return fmt.Errorf(l10n.T("the address for Moonraker (%s) must stay on this machine, e.g. 127.0.0.1:7243", "die Adresse für Moonraker (%s) muss auf dieser Maschine bleiben, z. B. 127.0.0.1:7243"), cfg.LocalAddr)
 	}
 	cert, _, err := identity.LoadOrCreateCert(cfg.StateDir)
 	if err != nil {
@@ -118,7 +119,7 @@ func Run(ctx context.Context, log *slog.Logger, cfg Config) error {
 	}
 	go c.serveData(ctx, data)
 	go c.watchPrinter(ctx)
-	log.Info("bereit", "agenten", cfg.AgentAddr, "daten", cfg.DataAddr, "web", cfg.WebAddr, "moonraker", cfg.LocalAddr)
+	log.Info("ready", "agents", cfg.AgentAddr, "data", cfg.DataAddr, "web", cfg.WebAddr, "moonraker", cfg.LocalAddr)
 	c.run(ctx)
 	if err := context.Cause(ctx); !errors.Is(err, context.Canceled) {
 		return err
@@ -139,7 +140,7 @@ func (c *core) webHandler(a *auth, joinCode func() (string, time.Time, error)) h
 	steckwerkv1connect.RegisterControlServiceHandler(s, controlService{c: c, auth: a, joinCode: joinCode})
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, s, connecthttp.WithReadMaxBytes(1<<20))
-	mux.Handle("/", webui.Handler())
+	mux.Handle("/", languageCookie(webui.Handler()))
 	return http.NewCrossOriginProtection().Handler(mux)
 }
 
@@ -152,7 +153,7 @@ func (c *core) serveData(ctx context.Context, l net.Listener) {
 			return
 		}
 		if err != nil {
-			c.log.Error("Datenleitung annehmen", "err", err)
+			c.log.Error("accepting a data link", "err", err)
 			time.Sleep(time.Second)
 			continue
 		}
@@ -168,7 +169,7 @@ func (c *core) serveData(ctx context.Context, l net.Listener) {
 			defer tcp.Close() // the kernel has its own reference by then
 			id, err := datalink.Accept(tcp, c.takeTicket)
 			if err != nil {
-				c.log.Warn("Datenleitung abgelehnt", "von", conn.RemoteAddr(), "err", err)
+				c.log.Warn("data link refused", "from", conn.RemoteAddr(), "err", err)
 				return
 			}
 			c.arrived(id, tcp)
@@ -178,6 +179,14 @@ func (c *core) serveData(ctx context.Context, l net.Listener) {
 
 // localHandler is what Moonraker's [power] section talks to. It has no login
 // and is therefore bound to the loopback address.
+// languageCookie lets the login page know the language before anybody signs in.
+func languageCookie(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "steckwerk_lang", Value: l10n.Get(), Path: "/", SameSite: http.SameSiteStrictMode})
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (c *core) localHandler() http.Handler {
 	type answer struct {
 		State string `json:"state"`
@@ -212,14 +221,14 @@ func (c *core) localHandler() http.Handler {
 		defer c.mu.Unlock()
 		p := c.st.pin(r.PathValue("id"))
 		if p == nil {
-			reply(w, nil, notFound("Diesen Schalter"))
+			reply(w, nil, notFound("This switch", "Diesen Schalter"))
 			return
 		}
 		reply(w, c.pinProto(*p), nil)
 	})
 	for word, active := range map[string]bool{"on": true, "off": false} {
 		mux.HandleFunc("POST /pins/{id}/"+word, func(w http.ResponseWriter, r *http.Request) {
-			p, err := c.switchPin(r.Context(), r.PathValue("id"), active, false, ", über Moonraker")
+			p, err := c.switchPin(r.Context(), r.PathValue("id"), active, false, l10n.Text{EN: ", via Moonraker", DE: ", über Moonraker"})
 			reply(w, p, err)
 		})
 	}

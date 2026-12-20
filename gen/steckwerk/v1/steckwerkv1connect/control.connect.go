@@ -52,6 +52,8 @@ const (
 	ControlServiceDeletePinProcedure = "/steckwerk.v1.ControlService/DeletePin"
 	// ControlServiceSwitchPinProcedure is the procedure name of the ControlService's SwitchPin RPC.
 	ControlServiceSwitchPinProcedure = "/steckwerk.v1.ControlService/SwitchPin"
+	// ControlServiceSetLanguageProcedure is the procedure name of the ControlService's SetLanguage RPC.
+	ControlServiceSetLanguageProcedure = "/steckwerk.v1.ControlService/SetLanguage"
 )
 
 var (
@@ -146,6 +148,13 @@ var (
 			Procedure:  ControlServiceSwitchPinProcedure,
 		}
 	})
+	controlServiceSetLanguageSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_steckwerk_v1_control_proto.Services().ByName("ControlService").Methods().ByName("SetLanguage"),
+			Procedure:  ControlServiceSetLanguageProcedure,
+		}
+	})
 )
 
 // ControlServiceClient is a client for the steckwerk.v1.ControlService service.
@@ -164,6 +173,8 @@ type ControlServiceClient interface {
 	SetPin(context.Context, *v1.SetPinRequest) (*v1.SetPinResponse, error)
 	DeletePin(context.Context, *v1.DeletePinRequest) (*v1.DeletePinResponse, error)
 	SwitchPin(context.Context, *v1.SwitchPinRequest) (*v1.SwitchPinResponse, error)
+	// Language of the web UI and of all messages, for the whole installation.
+	SetLanguage(context.Context, *v1.SetLanguageRequest) (*v1.SetLanguageResponse, error)
 }
 
 // NewControlServiceClient constructs a client for the steckwerk.v1.ControlService service. Multiple
@@ -208,6 +219,8 @@ type ControlServiceHandler interface {
 	SetPin(context.Context, *v1.SetPinRequest) (*v1.SetPinResponse, error)
 	DeletePin(context.Context, *v1.DeletePinRequest) (*v1.DeletePinResponse, error)
 	SwitchPin(context.Context, *v1.SwitchPinRequest) (*v1.SwitchPinResponse, error)
+	// Language of the web UI and of all messages, for the whole installation.
+	SetLanguage(context.Context, *v1.SetLanguageRequest) (*v1.SetLanguageResponse, error)
 }
 
 // RegisterControlServiceHandler registers svc as the steckwerk.v1.ControlService implementation on
@@ -228,6 +241,7 @@ func RegisterControlServiceHandler(server *connect.Server, svc ControlServiceHan
 		connect.Method{Spec: controlServiceSetPinSpec(), Handler: adapter.setPin},
 		connect.Method{Spec: controlServiceDeletePinSpec(), Handler: adapter.deletePin},
 		connect.Method{Spec: controlServiceSwitchPinSpec(), Handler: adapter.switchPin},
+		connect.Method{Spec: controlServiceSetLanguageSpec(), Handler: adapter.setLanguage},
 	)
 }
 
@@ -299,6 +313,10 @@ func (UnimplementedControlServiceHandler) DeletePin(context.Context, *v1.DeleteP
 
 func (UnimplementedControlServiceHandler) SwitchPin(context.Context, *v1.SwitchPinRequest) (*v1.SwitchPinResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "steckwerk.v1.ControlService.SwitchPin is not implemented")
+}
+
+func (UnimplementedControlServiceHandler) SetLanguage(context.Context, *v1.SetLanguageRequest) (*v1.SetLanguageResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "steckwerk.v1.ControlService.SetLanguage is not implemented")
 }
 
 type controlServiceClient struct {
@@ -404,6 +422,14 @@ func (c *controlServiceClient) DeletePin(ctx context.Context, req *v1.DeletePinR
 func (c *controlServiceClient) SwitchPin(ctx context.Context, req *v1.SwitchPinRequest) (*v1.SwitchPinResponse, error) {
 	var res v1.SwitchPinResponse
 	if err := c.client.CallUnary(ctx, controlServiceSwitchPinSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *controlServiceClient) SetLanguage(ctx context.Context, req *v1.SetLanguageRequest) (*v1.SetLanguageResponse, error) {
+	var res v1.SetLanguageResponse
+	if err := c.client.CallUnary(ctx, controlServiceSetLanguageSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -557,6 +583,18 @@ func (h controlServiceHandler) switchPin(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.SwitchPin(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h controlServiceHandler) setLanguage(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetLanguageRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetLanguage(ctx, &req)
 	if err != nil {
 		return err
 	}

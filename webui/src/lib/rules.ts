@@ -1,14 +1,18 @@
 import { RuleAction, type Device, type Rule } from './gen/steckwerk/v1/control_pb.js';
+import { t } from './i18n.svelte.js';
 
 /** The choices of the rule menu. "here" ties the rule to the device's port. */
 export type Choice = 'auto' | 'auto-here' | 'show' | 'never';
 
-export const choices: { value: Choice; label: string }[] = [
-	{ value: 'auto', label: 'Automatisch' },
-	{ value: 'auto-here', label: 'Automatisch, nur hier' },
-	{ value: 'show', label: 'Nur anzeigen' },
-	{ value: 'never', label: 'Nie' }
-];
+/** The menu entries, labelled in the current language. */
+export function choices(): { value: Choice; label: string }[] {
+	return [
+		{ value: 'auto', label: t('Automatic', 'Automatisch') },
+		{ value: 'auto-here', label: t('Automatic, here only', 'Automatisch, nur hier') },
+		{ value: 'show', label: t('Show only', 'Nur anzeigen') },
+		{ value: 'never', label: t('Never', 'Nie') }
+	];
+}
 
 /** What the menu shows for a device. */
 export function choiceOf(device: Device, rules: Rule[]): Choice {

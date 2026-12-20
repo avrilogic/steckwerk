@@ -47,7 +47,7 @@ func main() {
 	button := func(text string) chromedp.Search {
 		return chromedp.Search(fmt.Sprintf(`//button[normalize-space()=%q]`, text))
 	}
-	locked := chromedp.Search(`//span[contains(., "Schalten gesperrt")]`)
+	locked := chromedp.Search(`//span[contains(., "switching locked")]`)
 	err := chromedp.Do(ctx,
 		chromedp.EmulateViewport(1100, 760, chromedp.EmulateScale(2)),
 		scheme("light"),
@@ -56,16 +56,16 @@ func main() {
 		chromedp.WaitVisible(chromedp.CSS(`input[type=password]`)),
 		chromedp.SendKeys(chromedp.CSS(`input[type=password]`), "demo-demo"),
 		chromedp.Click(chromedp.CSS(`button.primary`)),
-		chromedp.WaitVisible(chromedp.Search(`//h2[normalize-space()="Schalter"]`)),
+		chromedp.WaitVisible(chromedp.Search(`//h2[normalize-space()="Switches"]`)),
 		shot("overview"),
-		chromedp.Click(button("Agent hinzufügen")),
+		chromedp.Click(button("Add agent")),
 		chromedp.WaitVisible(chromedp.CSS(`textarea`)),
 		dialog("add-agent"),
-		chromedp.Click(button("Schließen")),
-		chromedp.Click(button("Bearbeiten")),
-		chromedp.WaitVisible(button("Abbrechen")),
+		chromedp.Click(button("Close")),
+		chromedp.Click(button("Edit")),
+		chromedp.WaitVisible(button("Cancel")),
 		dialog("switch"),
-		chromedp.Click(button("Abbrechen")),
+		chromedp.Click(button("Cancel")),
 		printer("printing"),
 		chromedp.WaitVisible(locked),
 		shot("printing"),

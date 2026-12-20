@@ -1,6 +1,7 @@
 import { Code } from '@connectrpc/connect';
 import { api, codeOf, errorText } from './api.js';
 import type { WatchResponse } from './gen/steckwerk/v1/control_pb.js';
+import { setLang } from './i18n.svelte.js';
 
 /** The server's state, kept up to date over one open stream. */
 class Live {
@@ -14,6 +15,7 @@ class Live {
 			try {
 				for await (const s of api.watch({}, { signal })) {
 					this.state = s;
+					setLang(s.language);
 					this.problem = '';
 					wait = 500;
 				}

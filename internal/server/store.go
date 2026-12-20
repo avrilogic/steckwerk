@@ -20,6 +20,8 @@ type storedState struct {
 	Agents []storedAgent `json:"agents"`
 	Rules  []storedRule  `json:"rules"`
 	Pins   []storedPin   `json:"pins"`
+	// Language is "en" or "de"; empty until somebody chooses.
+	Language string `json:"language,omitempty"`
 }
 
 type storedAgent struct {

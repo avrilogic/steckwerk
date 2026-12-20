@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 )
 
 // Status values of usbip_status (enum usbip_device_status, stub side).
@@ -93,11 +95,11 @@ func (h Host) Scan() ([]Device, error) {
 // Get reads one device.
 func (h Host) Get(busID string) (Device, error) {
 	if !ValidBusID(busID) {
-		return Device{}, fmt.Errorf("ungültiger Anschluss %q", busID)
+		return Device{}, fmt.Errorf(l10n.T("invalid port %q", "ungültiger Anschluss %q"), busID)
 	}
 	d, err := h.read(busID)
 	if err != nil {
-		return Device{}, fmt.Errorf("an %s steckt kein Gerät", busID)
+		return Device{}, fmt.Errorf(l10n.T("no device is plugged into %s", "an %s steckt kein Gerät"), busID)
 	}
 	if d.Protected == "" {
 		d.Protected = h.protectedBy(busID, h.neededPaths())
@@ -142,11 +144,11 @@ func (h Host) read(busID string) (Device, error) {
 	switch {
 	case strings.Contains(filepath.ToSlash(real), "/vhci_hcd."):
 		// Agent and server on one machine: passing it on again would never end.
-		d.Protected = "kommt selbst über USB/IP"
+		d.Protected = l10n.T("comes over USB/IP itself", "kommt selbst über USB/IP")
 	case class == 0x09:
 		d.Protected = "USB-Hub"
 	case d.VendorID == 0x0424 && slices.Contains([]uint16{0x9512, 0x9514, 0x2514, 0xec00, 0x7800}, d.ProductID):
-		d.Protected = "Netzwerkchip des Raspberry Pi"
+		d.Protected = l10n.T("network chip of the Raspberry Pi", "Netzwerkchip des Raspberry Pi")
 	}
 	return d, nil
 }
@@ -161,7 +163,7 @@ func (h Host) devnum(busID string) (uint64, error) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	return 0, errors.New("das Gerät wird gerade zurückgesetzt")
+	return 0, errors.New(l10n.T("the device is being reset", "das Gerät wird gerade zurückgesetzt"))
 }
 
 func (h Host) attr(busID, name string) string {
@@ -231,7 +233,7 @@ func (h Host) neededPaths() []reason {
 			continue
 		}
 		if p, err := filepath.EvalSymlinks(h.path("sys/class/net", n.Name())); err == nil {
-			out = append(out, reason{p, "Netzwerk läuft darüber (" + n.Name() + ")"})
+			out = append(out, reason{p, l10n.T("the network runs over it (", "Netzwerk läuft darüber (") + n.Name() + ")"})
 		}
 	}
 	mounts, _ := os.ReadFile(h.path("proc/self/mountinfo"))
@@ -243,7 +245,7 @@ func (h Host) neededPaths() []reason {
 		}
 		seen[f[2]] = true
 		if p, err := filepath.EvalSymlinks(h.path("sys/dev/block", f[2])); err == nil {
-			out = append(out, reason{p, "eingehängter Datenträger (" + f[4] + ")"})
+			out = append(out, reason{p, l10n.T("mounted drive (", "eingehängter Datenträger (") + f[4] + ")"})
 		}
 	}
 	return out
@@ -265,27 +267,27 @@ func (h Host) Bind(busID string) error {
 		return err
 	}
 	if d.Protected != "" {
-		return fmt.Errorf("%s ist gesperrt: %s", busID, d.Protected)
+		return fmt.Errorf(l10n.T("%s is locked: %s", "%s ist gesperrt: %s"), busID, d.Protected)
 	}
 	if d.Driver == "usbip-host" {
 		return nil
 	}
 	if _, err := os.Stat(h.driver()); err != nil {
-		return errors.New("der Kernel-Treiber usbip-host ist nicht geladen")
+		return errors.New(l10n.T("the kernel driver usbip-host is not loaded", "der Kernel-Treiber usbip-host ist nicht geladen"))
 	}
 	if d.Driver != "" {
 		if err := write(h.device(busID, "driver", "unbind"), busID); err != nil {
-			return fmt.Errorf("bisherigen Treiber lösen: %w", err)
+			return fmt.Errorf(l10n.T("releasing the previous driver: %w", "bisherigen Treiber lösen: %w"), err)
 		}
 	}
 	// From here on a failure must not leave the device without any driver.
 	if err := write(h.driver("match_busid"), "add "+busID); err != nil {
 		h.giveBack(busID)
-		return fmt.Errorf("usbip-host anmelden: %w", err)
+		return fmt.Errorf(l10n.T("registering with usbip-host: %w", "usbip-host anmelden: %w"), err)
 	}
 	if err := write(h.driver("bind"), busID); err != nil {
 		h.giveBack(busID)
-		return fmt.Errorf("an usbip-host binden: %w", err)
+		return fmt.Errorf(l10n.T("binding to usbip-host: %w", "an usbip-host binden: %w"), err)
 	}
 	return nil
 }
@@ -300,10 +302,10 @@ func (h Host) Release(busID string) error {
 		return nil
 	}
 	if d.Status == StatusInUse {
-		return fmt.Errorf("%s ist noch verbunden", busID)
+		return fmt.Errorf(l10n.T("%s is still connected", "%s ist noch verbunden"), busID)
 	}
 	if err := write(h.driver("unbind"), busID); err != nil {
-		return fmt.Errorf("von usbip-host lösen: %w", err)
+		return fmt.Errorf(l10n.T("releasing from usbip-host: %w", "von usbip-host lösen: %w"), err)
 	}
 	h.giveBack(busID)
 	return nil
@@ -320,7 +322,7 @@ func (h Host) giveBack(busID string) {
 // device over it from then on. The caller may close its copy afterwards.
 func (h Host) HandOver(busID string, fd uintptr) error {
 	if !ValidBusID(busID) {
-		return fmt.Errorf("ungültiger Anschluss %q", busID)
+		return fmt.Errorf(l10n.T("invalid port %q", "ungültiger Anschluss %q"), busID)
 	}
 	return write(h.device(busID, "usbip_sockfd"), strconv.FormatUint(uint64(fd), 10))
 }
@@ -329,7 +331,7 @@ func (h Host) HandOver(busID string, fd uintptr) error {
 // the device is ready again.
 func (h Host) Drop(busID string) error {
 	if !ValidBusID(busID) {
-		return fmt.Errorf("ungültiger Anschluss %q", busID)
+		return fmt.Errorf(l10n.T("invalid port %q", "ungültiger Anschluss %q"), busID)
 	}
 	if err := write(h.device(busID, "usbip_sockfd"), "-1"); err != nil {
 		return err
@@ -345,7 +347,7 @@ func (h Host) WaitReady(busID string, timeout time.Duration) error {
 			return nil
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("%s wird nicht frei (usbip_status %d)", busID, s)
+			return fmt.Errorf(l10n.T("%s does not become free (usbip_status %d)", "%s wird nicht frei (usbip_status %d)"), busID, s)
 		}
 	}
 }

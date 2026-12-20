@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { api, errorText } from '#lib/api.js';
+	import { t } from '#lib/i18n.svelte.js';
 	import { noFill } from '#lib/no-fill.js';
 
 	let password = $state('');
@@ -26,12 +27,12 @@
 	<form class="panel" onsubmit={login}>
 		<h2>steckwerk</h2>
 		<label class="field">
-			<span>Passwort</span>
+			<span>{t('Password', 'Passwort')}</span>
 			<!-- svelte-ignore a11y_autofocus -->
 			<input type="password" bind:value={password} required autofocus {...noFill({ type: 'password', autocomplete: 'current-password' })} />
 		</label>
 		{#if error}<p class="problem" role="alert">{error}</p>{/if}
-		<button class="primary" disabled={busy}>{busy ? 'Prüfe …' : 'Anmelden'}</button>
+		<button class="primary" disabled={busy}>{busy ? t('Checking…', 'Prüfe …') : t('Sign in', 'Anmelden')}</button>
 	</form>
 </main>
 

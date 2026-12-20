@@ -23,6 +23,7 @@ import (
 	v1 "code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1"
 	"code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1/steckwerkv1connect"
 	"code.jeanavril.com/jean/steckwerk/internal/identity"
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 )
 
 const (
@@ -46,7 +47,7 @@ func passwordFile(dir string) string { return filepath.Join(dir, "password.json"
 // by itself.
 func SetPassword(stateDir, pw string) error {
 	if len(pw) < 8 {
-		return errors.New("das Passwort braucht mindestens 8 Zeichen")
+		return errors.New(l10n.T("the password needs at least 8 characters", "das Passwort braucht mindestens 8 Zeichen"))
 	}
 	salt := make([]byte, 16)
 	_, _ = rand.Read(salt)
@@ -71,7 +72,9 @@ type auth struct {
 	now    func() time.Time
 }
 
-var errNoPassword = connect.NewError(connect.CodeFailedPrecondition, "Es gibt noch kein Passwort. Auf der VM: sudo steckwerk password")
+func errNoPassword() error {
+	return connect.NewError(connect.CodeFailedPrecondition, l10n.T("There is no password yet. On the VM: sudo steckwerk password", "Es gibt noch kein Passwort. Auf der VM: sudo steckwerk password"))
+}
 
 func (a *auth) load() (password, error) {
 	var p password
@@ -79,7 +82,7 @@ func (a *auth) load() (password, error) {
 		return p, internal(err)
 	}
 	if p.Hash == "" {
-		return p, errNoPassword
+		return p, errNoPassword()
 	}
 	return p, nil
 }
@@ -96,7 +99,7 @@ func (a *auth) check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	signIn := connect.NewError(connect.CodeUnauthenticated, "Bitte anmelden.")
+	signIn := connect.NewError(connect.CodeUnauthenticated, l10n.T("Please sign in.", "Bitte anmelden."))
 	info, ok := connect.CallInfoForServerContext(ctx)
 	if !ok {
 		return signIn
@@ -150,7 +153,7 @@ func (s controlService) Login(ctx context.Context, req *v1.LoginRequest) (*v1.Lo
 		case <-time.After(time.Second):
 		case <-ctx.Done():
 		}
-		return nil, connect.NewError(connect.CodePermissionDenied, "Das Passwort stimmt nicht.")
+		return nil, connect.NewError(connect.CodePermissionDenied, l10n.T("Wrong password.", "Das Passwort stimmt nicht."))
 	}
 	expires := a.now().Add(sessionLife)
 	v := strconv.FormatInt(expires.Unix(), 10)

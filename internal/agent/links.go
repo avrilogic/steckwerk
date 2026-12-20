@@ -16,6 +16,7 @@ import (
 	v1 "code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1"
 	"code.jeanavril.com/jean/steckwerk/internal/datalink"
 	"code.jeanavril.com/jean/steckwerk/internal/identity"
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 	"code.jeanavril.com/jean/steckwerk/internal/usb"
 )
 
@@ -86,15 +87,15 @@ func (l *links) export(ctx context.Context, server string, cmd *v1.ExportUsb) er
 		return err
 	}
 	if d.Protected != "" {
-		return fmt.Errorf("%s ist gesperrt: %s", busID, d.Protected)
+		return fmt.Errorf(l10n.T("%s is locked: %s", "%s ist gesperrt: %s"), busID, d.Protected)
 	}
 	if d.Status == usb.StatusInUse {
 		if l.ours(d) == "" {
-			return fmt.Errorf("%s wird von einem anderen Programm weitergereicht", busID)
+			return fmt.Errorf(l10n.T("%s is already passed on by another program", "%s wird von einem anderen Programm weitergereicht"), busID)
 		}
 		// The server only asks when its own end is gone, so this is the dead
 		// half of an old link.
-		l.log.Info("alte Datenleitung beendet", "bus", busID)
+		l.log.Info("old data link ended", "bus", busID)
 		if err := l.host.Drop(busID); err != nil {
 			return err
 		}
@@ -125,12 +126,12 @@ func (l *links) export(ctx context.Context, server string, cmd *v1.ExportUsb) er
 
 	l.byID[busID] = link{LinkID: cmd.GetLinkId(), DevID: d.DevID}
 	if err := identity.WriteJSON(l.file, l.byID); err != nil {
-		l.log.Error("Datenleitungen speichern", "err", err)
+		l.log.Error("saving data links", "err", err)
 	}
 	if err := datalink.WithFD(conn, func(fd uintptr) error { return l.host.HandOver(busID, fd) }); err != nil {
-		return fmt.Errorf("an den Kernel übergeben: %w", err)
+		return fmt.Errorf(l10n.T("handing over to the kernel: %w", "an den Kernel übergeben: %w"), err)
 	}
-	l.log.Info("Gerät weitergereicht", "bus", busID, "id", fmt.Sprintf("%04x:%04x", d.VendorID, d.ProductID))
+	l.log.Info("device passed on", "bus", busID, "id", fmt.Sprintf("%04x:%04x", d.VendorID, d.ProductID))
 	return nil
 }
 
@@ -141,7 +142,7 @@ func (l *links) release(busID string) error {
 		return err
 	}
 	delete(l.byID, busID)
-	l.log.Info("Gerät zurückgegeben", "bus", busID)
+	l.log.Info("device given back", "bus", busID)
 	return identity.WriteJSON(l.file, l.byID)
 }
 

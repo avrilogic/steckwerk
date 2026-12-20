@@ -366,6 +366,7 @@ type SessionResponse struct {
 	//	*SessionResponse_ReleaseUsb
 	//	*SessionResponse_SetGpio
 	//	*SessionResponse_SwitchGpio
+	//	*SessionResponse_SetLanguage
 	Command       isSessionResponse_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -460,6 +461,15 @@ func (x *SessionResponse) GetSwitchGpio() *SwitchGpio {
 	return nil
 }
 
+func (x *SessionResponse) GetSetLanguage() *SetLanguage {
+	if x != nil {
+		if x, ok := x.Command.(*SessionResponse_SetLanguage); ok {
+			return x.SetLanguage
+		}
+	}
+	return nil
+}
+
 type isSessionResponse_Command interface {
 	isSessionResponse_Command()
 }
@@ -484,6 +494,10 @@ type SessionResponse_SwitchGpio struct {
 	SwitchGpio *SwitchGpio `protobuf:"bytes,6,opt,name=switch_gpio,json=switchGpio,proto3,oneof"`
 }
 
+type SessionResponse_SetLanguage struct {
+	SetLanguage *SetLanguage `protobuf:"bytes,7,opt,name=set_language,json=setLanguage,proto3,oneof"` // for the agent's messages
+}
+
 func (*SessionResponse_Ping) isSessionResponse_Command() {}
 
 func (*SessionResponse_ExportUsb) isSessionResponse_Command() {}
@@ -493,6 +507,8 @@ func (*SessionResponse_ReleaseUsb) isSessionResponse_Command() {}
 func (*SessionResponse_SetGpio) isSessionResponse_Command() {}
 
 func (*SessionResponse_SwitchGpio) isSessionResponse_Command() {}
+
+func (*SessionResponse_SetLanguage) isSessionResponse_Command() {}
 
 type Ping struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -530,6 +546,50 @@ func (*Ping) Descriptor() ([]byte, []int) {
 	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{4}
 }
 
+type SetLanguage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Language      string                 `protobuf:"bytes,1,opt,name=language,proto3" json:"language,omitempty"` // "en" or "de"
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetLanguage) Reset() {
+	*x = SetLanguage{}
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetLanguage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetLanguage) ProtoMessage() {}
+
+func (x *SetLanguage) ProtoReflect() protoreflect.Message {
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetLanguage.ProtoReflect.Descriptor instead.
+func (*SetLanguage) Descriptor() ([]byte, []int) {
+	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SetLanguage) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
 type Hello struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Version       string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
@@ -541,7 +601,7 @@ type Hello struct {
 
 func (x *Hello) Reset() {
 	*x = Hello{}
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[5]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -553,7 +613,7 @@ func (x *Hello) String() string {
 func (*Hello) ProtoMessage() {}
 
 func (x *Hello) ProtoReflect() protoreflect.Message {
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[5]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -566,7 +626,7 @@ func (x *Hello) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hello.ProtoReflect.Descriptor instead.
 func (*Hello) Descriptor() ([]byte, []int) {
-	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{5}
+	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Hello) GetVersion() string {
@@ -600,7 +660,7 @@ type CommandResult struct {
 
 func (x *CommandResult) Reset() {
 	*x = CommandResult{}
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[6]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -612,7 +672,7 @@ func (x *CommandResult) String() string {
 func (*CommandResult) ProtoMessage() {}
 
 func (x *CommandResult) ProtoReflect() protoreflect.Message {
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[6]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -625,7 +685,7 @@ func (x *CommandResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandResult.ProtoReflect.Descriptor instead.
 func (*CommandResult) Descriptor() ([]byte, []int) {
-	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{6}
+	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CommandResult) GetCommandId() uint64 {
@@ -651,7 +711,7 @@ type UsbDevices struct {
 
 func (x *UsbDevices) Reset() {
 	*x = UsbDevices{}
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[7]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -663,7 +723,7 @@ func (x *UsbDevices) String() string {
 func (*UsbDevices) ProtoMessage() {}
 
 func (x *UsbDevices) ProtoReflect() protoreflect.Message {
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[7]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -676,7 +736,7 @@ func (x *UsbDevices) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsbDevices.ProtoReflect.Descriptor instead.
 func (*UsbDevices) Descriptor() ([]byte, []int) {
-	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{7}
+	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UsbDevices) GetDevices() []*UsbDevice {
@@ -705,7 +765,7 @@ type UsbDevice struct {
 
 func (x *UsbDevice) Reset() {
 	*x = UsbDevice{}
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[8]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -717,7 +777,7 @@ func (x *UsbDevice) String() string {
 func (*UsbDevice) ProtoMessage() {}
 
 func (x *UsbDevice) ProtoReflect() protoreflect.Message {
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[8]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -730,7 +790,7 @@ func (x *UsbDevice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsbDevice.ProtoReflect.Descriptor instead.
 func (*UsbDevice) Descriptor() ([]byte, []int) {
-	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{8}
+	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UsbDevice) GetBusId() string {
@@ -824,7 +884,7 @@ type ExportUsb struct {
 
 func (x *ExportUsb) Reset() {
 	*x = ExportUsb{}
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[9]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -836,7 +896,7 @@ func (x *ExportUsb) String() string {
 func (*ExportUsb) ProtoMessage() {}
 
 func (x *ExportUsb) ProtoReflect() protoreflect.Message {
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[9]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -849,7 +909,7 @@ func (x *ExportUsb) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportUsb.ProtoReflect.Descriptor instead.
 func (*ExportUsb) Descriptor() ([]byte, []int) {
-	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{9}
+	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ExportUsb) GetBusId() string {
@@ -890,7 +950,7 @@ type ReleaseUsb struct {
 
 func (x *ReleaseUsb) Reset() {
 	*x = ReleaseUsb{}
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[10]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -902,7 +962,7 @@ func (x *ReleaseUsb) String() string {
 func (*ReleaseUsb) ProtoMessage() {}
 
 func (x *ReleaseUsb) ProtoReflect() protoreflect.Message {
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[10]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -915,7 +975,7 @@ func (x *ReleaseUsb) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseUsb.ProtoReflect.Descriptor instead.
 func (*ReleaseUsb) Descriptor() ([]byte, []int) {
-	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{10}
+	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReleaseUsb) GetBusId() string {
@@ -934,7 +994,7 @@ type GpioLines struct {
 
 func (x *GpioLines) Reset() {
 	*x = GpioLines{}
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[11]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -946,7 +1006,7 @@ func (x *GpioLines) String() string {
 func (*GpioLines) ProtoMessage() {}
 
 func (x *GpioLines) ProtoReflect() protoreflect.Message {
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[11]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -959,7 +1019,7 @@ func (x *GpioLines) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GpioLines.ProtoReflect.Descriptor instead.
 func (*GpioLines) Descriptor() ([]byte, []int) {
-	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{11}
+	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GpioLines) GetLines() []*GpioLine {
@@ -984,7 +1044,7 @@ type GpioLine struct {
 
 func (x *GpioLine) Reset() {
 	*x = GpioLine{}
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[12]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -996,7 +1056,7 @@ func (x *GpioLine) String() string {
 func (*GpioLine) ProtoMessage() {}
 
 func (x *GpioLine) ProtoReflect() protoreflect.Message {
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[12]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1009,7 +1069,7 @@ func (x *GpioLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GpioLine.ProtoReflect.Descriptor instead.
 func (*GpioLine) Descriptor() ([]byte, []int) {
-	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{12}
+	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GpioLine) GetOffset() uint32 {
@@ -1075,7 +1135,7 @@ type GpioConfig struct {
 
 func (x *GpioConfig) Reset() {
 	*x = GpioConfig{}
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[13]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1087,7 +1147,7 @@ func (x *GpioConfig) String() string {
 func (*GpioConfig) ProtoMessage() {}
 
 func (x *GpioConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[13]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1100,7 +1160,7 @@ func (x *GpioConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GpioConfig.ProtoReflect.Descriptor instead.
 func (*GpioConfig) Descriptor() ([]byte, []int) {
-	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{13}
+	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GpioConfig) GetOffset() uint32 {
@@ -1142,7 +1202,7 @@ type SetGpio struct {
 
 func (x *SetGpio) Reset() {
 	*x = SetGpio{}
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[14]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1154,7 +1214,7 @@ func (x *SetGpio) String() string {
 func (*SetGpio) ProtoMessage() {}
 
 func (x *SetGpio) ProtoReflect() protoreflect.Message {
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[14]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1167,7 +1227,7 @@ func (x *SetGpio) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetGpio.ProtoReflect.Descriptor instead.
 func (*SetGpio) Descriptor() ([]byte, []int) {
-	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{14}
+	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SetGpio) GetLines() []*GpioConfig {
@@ -1187,7 +1247,7 @@ type SwitchGpio struct {
 
 func (x *SwitchGpio) Reset() {
 	*x = SwitchGpio{}
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[15]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1199,7 +1259,7 @@ func (x *SwitchGpio) String() string {
 func (*SwitchGpio) ProtoMessage() {}
 
 func (x *SwitchGpio) ProtoReflect() protoreflect.Message {
-	mi := &file_steckwerk_v1_agent_proto_msgTypes[15]
+	mi := &file_steckwerk_v1_agent_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1212,7 +1272,7 @@ func (x *SwitchGpio) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwitchGpio.ProtoReflect.Descriptor instead.
 func (*SwitchGpio) Descriptor() ([]byte, []int) {
-	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{15}
+	return file_steckwerk_v1_agent_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SwitchGpio) GetOffset() uint32 {
@@ -1248,7 +1308,7 @@ const file_steckwerk_v1_agent_proto_rawDesc = "" +
 	"gpio_lines\x18\x03 \x01(\v2\x17.steckwerk.v1.GpioLinesH\x00R\tgpioLines\x125\n" +
 	"\x06result\x18\x04 \x01(\v2\x1b.steckwerk.v1.CommandResultH\x00R\x06result\x12(\n" +
 	"\x04ping\x18\x05 \x01(\v2\x12.steckwerk.v1.PingH\x00R\x04pingB\a\n" +
-	"\x05event\"\xcd\x02\n" +
+	"\x05event\"\x8d\x03\n" +
 	"\x0fSessionResponse\x12\x1d\n" +
 	"\n" +
 	"command_id\x18\x01 \x01(\x04R\tcommandId\x12(\n" +
@@ -1259,9 +1319,12 @@ const file_steckwerk_v1_agent_proto_rawDesc = "" +
 	"releaseUsb\x122\n" +
 	"\bset_gpio\x18\x05 \x01(\v2\x15.steckwerk.v1.SetGpioH\x00R\asetGpio\x12;\n" +
 	"\vswitch_gpio\x18\x06 \x01(\v2\x18.steckwerk.v1.SwitchGpioH\x00R\n" +
-	"switchGpioB\t\n" +
+	"switchGpio\x12>\n" +
+	"\fset_language\x18\a \x01(\v2\x19.steckwerk.v1.SetLanguageH\x00R\vsetLanguageB\t\n" +
 	"\acommand\"\x06\n" +
-	"\x04Ping\"U\n" +
+	"\x04Ping\")\n" +
+	"\vSetLanguage\x12\x1a\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\"U\n" +
 	"\x05Hello\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\x12\x16\n" +
@@ -1346,7 +1409,7 @@ func file_steckwerk_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_steckwerk_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_steckwerk_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_steckwerk_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_steckwerk_v1_agent_proto_goTypes = []any{
 	(UsbState)(0),           // 0: steckwerk.v1.UsbState
 	(GpioDirection)(0),      // 1: steckwerk.v1.GpioDirection
@@ -1355,44 +1418,46 @@ var file_steckwerk_v1_agent_proto_goTypes = []any{
 	(*SessionRequest)(nil),  // 4: steckwerk.v1.SessionRequest
 	(*SessionResponse)(nil), // 5: steckwerk.v1.SessionResponse
 	(*Ping)(nil),            // 6: steckwerk.v1.Ping
-	(*Hello)(nil),           // 7: steckwerk.v1.Hello
-	(*CommandResult)(nil),   // 8: steckwerk.v1.CommandResult
-	(*UsbDevices)(nil),      // 9: steckwerk.v1.UsbDevices
-	(*UsbDevice)(nil),       // 10: steckwerk.v1.UsbDevice
-	(*ExportUsb)(nil),       // 11: steckwerk.v1.ExportUsb
-	(*ReleaseUsb)(nil),      // 12: steckwerk.v1.ReleaseUsb
-	(*GpioLines)(nil),       // 13: steckwerk.v1.GpioLines
-	(*GpioLine)(nil),        // 14: steckwerk.v1.GpioLine
-	(*GpioConfig)(nil),      // 15: steckwerk.v1.GpioConfig
-	(*SetGpio)(nil),         // 16: steckwerk.v1.SetGpio
-	(*SwitchGpio)(nil),      // 17: steckwerk.v1.SwitchGpio
+	(*SetLanguage)(nil),     // 7: steckwerk.v1.SetLanguage
+	(*Hello)(nil),           // 8: steckwerk.v1.Hello
+	(*CommandResult)(nil),   // 9: steckwerk.v1.CommandResult
+	(*UsbDevices)(nil),      // 10: steckwerk.v1.UsbDevices
+	(*UsbDevice)(nil),       // 11: steckwerk.v1.UsbDevice
+	(*ExportUsb)(nil),       // 12: steckwerk.v1.ExportUsb
+	(*ReleaseUsb)(nil),      // 13: steckwerk.v1.ReleaseUsb
+	(*GpioLines)(nil),       // 14: steckwerk.v1.GpioLines
+	(*GpioLine)(nil),        // 15: steckwerk.v1.GpioLine
+	(*GpioConfig)(nil),      // 16: steckwerk.v1.GpioConfig
+	(*SetGpio)(nil),         // 17: steckwerk.v1.SetGpio
+	(*SwitchGpio)(nil),      // 18: steckwerk.v1.SwitchGpio
 }
 var file_steckwerk_v1_agent_proto_depIdxs = []int32{
-	7,  // 0: steckwerk.v1.SessionRequest.hello:type_name -> steckwerk.v1.Hello
-	9,  // 1: steckwerk.v1.SessionRequest.usb_devices:type_name -> steckwerk.v1.UsbDevices
-	13, // 2: steckwerk.v1.SessionRequest.gpio_lines:type_name -> steckwerk.v1.GpioLines
-	8,  // 3: steckwerk.v1.SessionRequest.result:type_name -> steckwerk.v1.CommandResult
+	8,  // 0: steckwerk.v1.SessionRequest.hello:type_name -> steckwerk.v1.Hello
+	10, // 1: steckwerk.v1.SessionRequest.usb_devices:type_name -> steckwerk.v1.UsbDevices
+	14, // 2: steckwerk.v1.SessionRequest.gpio_lines:type_name -> steckwerk.v1.GpioLines
+	9,  // 3: steckwerk.v1.SessionRequest.result:type_name -> steckwerk.v1.CommandResult
 	6,  // 4: steckwerk.v1.SessionRequest.ping:type_name -> steckwerk.v1.Ping
 	6,  // 5: steckwerk.v1.SessionResponse.ping:type_name -> steckwerk.v1.Ping
-	11, // 6: steckwerk.v1.SessionResponse.export_usb:type_name -> steckwerk.v1.ExportUsb
-	12, // 7: steckwerk.v1.SessionResponse.release_usb:type_name -> steckwerk.v1.ReleaseUsb
-	16, // 8: steckwerk.v1.SessionResponse.set_gpio:type_name -> steckwerk.v1.SetGpio
-	17, // 9: steckwerk.v1.SessionResponse.switch_gpio:type_name -> steckwerk.v1.SwitchGpio
-	10, // 10: steckwerk.v1.UsbDevices.devices:type_name -> steckwerk.v1.UsbDevice
-	0,  // 11: steckwerk.v1.UsbDevice.state:type_name -> steckwerk.v1.UsbState
-	14, // 12: steckwerk.v1.GpioLines.lines:type_name -> steckwerk.v1.GpioLine
-	15, // 13: steckwerk.v1.GpioLine.config:type_name -> steckwerk.v1.GpioConfig
-	1,  // 14: steckwerk.v1.GpioConfig.direction:type_name -> steckwerk.v1.GpioDirection
-	15, // 15: steckwerk.v1.SetGpio.lines:type_name -> steckwerk.v1.GpioConfig
-	2,  // 16: steckwerk.v1.AgentService.Join:input_type -> steckwerk.v1.JoinRequest
-	4,  // 17: steckwerk.v1.AgentService.Session:input_type -> steckwerk.v1.SessionRequest
-	3,  // 18: steckwerk.v1.AgentService.Join:output_type -> steckwerk.v1.JoinResponse
-	5,  // 19: steckwerk.v1.AgentService.Session:output_type -> steckwerk.v1.SessionResponse
-	18, // [18:20] is the sub-list for method output_type
-	16, // [16:18] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	12, // 6: steckwerk.v1.SessionResponse.export_usb:type_name -> steckwerk.v1.ExportUsb
+	13, // 7: steckwerk.v1.SessionResponse.release_usb:type_name -> steckwerk.v1.ReleaseUsb
+	17, // 8: steckwerk.v1.SessionResponse.set_gpio:type_name -> steckwerk.v1.SetGpio
+	18, // 9: steckwerk.v1.SessionResponse.switch_gpio:type_name -> steckwerk.v1.SwitchGpio
+	7,  // 10: steckwerk.v1.SessionResponse.set_language:type_name -> steckwerk.v1.SetLanguage
+	11, // 11: steckwerk.v1.UsbDevices.devices:type_name -> steckwerk.v1.UsbDevice
+	0,  // 12: steckwerk.v1.UsbDevice.state:type_name -> steckwerk.v1.UsbState
+	15, // 13: steckwerk.v1.GpioLines.lines:type_name -> steckwerk.v1.GpioLine
+	16, // 14: steckwerk.v1.GpioLine.config:type_name -> steckwerk.v1.GpioConfig
+	1,  // 15: steckwerk.v1.GpioConfig.direction:type_name -> steckwerk.v1.GpioDirection
+	16, // 16: steckwerk.v1.SetGpio.lines:type_name -> steckwerk.v1.GpioConfig
+	2,  // 17: steckwerk.v1.AgentService.Join:input_type -> steckwerk.v1.JoinRequest
+	4,  // 18: steckwerk.v1.AgentService.Session:input_type -> steckwerk.v1.SessionRequest
+	3,  // 19: steckwerk.v1.AgentService.Join:output_type -> steckwerk.v1.JoinResponse
+	5,  // 20: steckwerk.v1.AgentService.Session:output_type -> steckwerk.v1.SessionResponse
+	19, // [19:21] is the sub-list for method output_type
+	17, // [17:19] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_steckwerk_v1_agent_proto_init() }
@@ -1413,6 +1478,7 @@ func file_steckwerk_v1_agent_proto_init() {
 		(*SessionResponse_ReleaseUsb)(nil),
 		(*SessionResponse_SetGpio)(nil),
 		(*SessionResponse_SwitchGpio)(nil),
+		(*SessionResponse_SetLanguage)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1420,7 +1486,7 @@ func file_steckwerk_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_steckwerk_v1_agent_proto_rawDesc), len(file_steckwerk_v1_agent_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   16,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

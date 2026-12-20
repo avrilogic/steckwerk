@@ -24,6 +24,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 )
 
 // Agent is what an agent remembers after joining.
@@ -52,7 +54,7 @@ func (c JoinCode) String() string {
 // ParseJoinCode reads a code back. Line breaks from copying are ignored.
 func ParseJoinCode(s string) (JoinCode, error) {
 	var c JoinCode
-	bad := errors.New("das ist kein Beitrittscode")
+	bad := errors.New(l10n.T("this is not a join code", "das ist kein Beitrittscode"))
 	s, ok := strings.CutPrefix(strings.Join(strings.Fields(s), ""), codePrefix)
 	if !ok {
 		return c, bad
@@ -106,7 +108,7 @@ func PinnedClient(fingerprint string) *http.Client {
 			VerifyConnection: func(s tls.ConnectionState) error {
 				got := Fingerprint(s.PeerCertificates[0])
 				if subtle.ConstantTimeCompare([]byte(got), []byte(fingerprint)) != 1 {
-					return errors.New("der Server hat einen anderen Schlüssel als beim Beitritt")
+					return errors.New(l10n.T("the server has a different key than when it was joined", "der Server hat einen anderen Schlüssel als beim Beitritt"))
 				}
 				return nil
 			},
@@ -125,7 +127,7 @@ func LoadOrCreateCert(dir string) (tls.Certificate, string, error) {
 		}
 	}
 	if err != nil {
-		return tls.Certificate{}, "", fmt.Errorf("Zertifikat: %w", err)
+		return tls.Certificate{}, "", fmt.Errorf(l10n.T("certificate: %w", "Zertifikat: %w"), err)
 	}
 	cert, err := tls.X509KeyPair(b, b)
 	if err != nil {

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file steckwerk/v1/agent.proto.
  */
 export const file_steckwerk_v1_agent: GenFile = /*@__PURE__*/
-  fileDesc("ChhzdGVja3dlcmsvdjEvYWdlbnQucHJvdG8SDHN0ZWNrd2Vyay52MSItCgtKb2luUmVxdWVzdBIMCgRjb2RlGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJIi8KDEpvaW5SZXNwb25zZRIQCghhZ2VudF9pZBgBIAEoCRINCgV0b2tlbhgCIAEoCSLyAQoOU2Vzc2lvblJlcXVlc3QSJAoFaGVsbG8YASABKAsyEy5zdGVja3dlcmsudjEuSGVsbG9IABIvCgt1c2JfZGV2aWNlcxgCIAEoCzIYLnN0ZWNrd2Vyay52MS5Vc2JEZXZpY2VzSAASLQoKZ3Bpb19saW5lcxgDIAEoCzIXLnN0ZWNrd2Vyay52MS5HcGlvTGluZXNIABItCgZyZXN1bHQYBCABKAsyGy5zdGVja3dlcmsudjEuQ29tbWFuZFJlc3VsdEgAEiIKBHBpbmcYBSABKAsyEi5zdGVja3dlcmsudjEuUGluZ0gAQgcKBWV2ZW50IpACCg9TZXNzaW9uUmVzcG9uc2USEgoKY29tbWFuZF9pZBgBIAEoBBIiCgRwaW5nGAIgASgLMhIuc3RlY2t3ZXJrLnYxLlBpbmdIABItCgpleHBvcnRfdXNiGAMgASgLMhcuc3RlY2t3ZXJrLnYxLkV4cG9ydFVzYkgAEi8KC3JlbGVhc2VfdXNiGAQgASgLMhguc3RlY2t3ZXJrLnYxLlJlbGVhc2VVc2JIABIpCghzZXRfZ3BpbxgFIAEoCzIVLnN0ZWNrd2Vyay52MS5TZXRHcGlvSAASLwoLc3dpdGNoX2dwaW8YBiABKAsyGC5zdGVja3dlcmsudjEuU3dpdGNoR3Bpb0gAQgkKB2NvbW1hbmQiBgoEUGluZyI6CgVIZWxsbxIPCgd2ZXJzaW9uGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJEg4KBmtlcm5lbBgDIAEoCSIyCg1Db21tYW5kUmVzdWx0EhIKCmNvbW1hbmRfaWQYASABKAQSDQoFZXJyb3IYAiABKAkiNgoKVXNiRGV2aWNlcxIoCgdkZXZpY2VzGAEgAygLMhcuc3RlY2t3ZXJrLnYxLlVzYkRldmljZSLjAQoJVXNiRGV2aWNlEg4KBmJ1c19pZBgBIAEoCRIRCgl2ZW5kb3JfaWQYAiABKA0SEgoKcHJvZHVjdF9pZBgDIAEoDRIOCgZzZXJpYWwYBCABKAkSDwoHcHJvZHVjdBgFIAEoCRIOCgZkZXZfaWQYBiABKA0SDQoFc3BlZWQYByABKA0SJQoFc3RhdGUYCCABKA4yFi5zdGVja3dlcmsudjEuVXNiU3RhdGUSGAoQcHJvdGVjdGVkX3JlYXNvbhgJIAEoCRIPCgdsaW5rX2lkGAogASgJEg0KBXZpZGVvGAsgASgIIk8KCUV4cG9ydFVzYhIOCgZidXNfaWQYASABKAkSDwoHbGlua19pZBgCIAEoCRIOCgZ0aWNrZXQYAyABKAwSEQoJZGF0YV9wb3J0GAQgASgNIhwKClJlbGVhc2VVc2ISDgoGYnVzX2lkGAEgASgJIjIKCUdwaW9MaW5lcxIlCgVsaW5lcxgBIAMoCzIWLnN0ZWNrd2Vyay52MS5HcGlvTGluZSKSAQoIR3Bpb0xpbmUSDgoGb2Zmc2V0GAEgASgNEgwKBG5hbWUYAiABKAkSDwoHdXNlZF9ieRgDIAEoCRIMCgRoZWxkGAQgASgIEigKBmNvbmZpZxgFIAEoCzIYLnN0ZWNrd2Vyay52MS5HcGlvQ29uZmlnEg4KBmFjdGl2ZRgGIAEoCBIPCgdwcm9ibGVtGAcgASgJIngKCkdwaW9Db25maWcSDgoGb2Zmc2V0GAEgASgNEi4KCWRpcmVjdGlvbhgCIAEoDjIbLnN0ZWNrd2Vyay52MS5HcGlvRGlyZWN0aW9uEhIKCmFjdGl2ZV9sb3cYAyABKAgSFgoOaW5pdGlhbF9hY3RpdmUYBCABKAgiMgoHU2V0R3BpbxInCgVsaW5lcxgBIAMoCzIYLnN0ZWNrd2Vyay52MS5HcGlvQ29uZmlnIiwKClN3aXRjaEdwaW8SDgoGb2Zmc2V0GAEgASgNEg4KBmFjdGl2ZRgCIAEoCCplCghVc2JTdGF0ZRIZChVVU0JfU1RBVEVfVU5TUEVDSUZJRUQQABITCg9VU0JfU1RBVEVfTE9DQUwQARITCg9VU0JfU1RBVEVfUkVBRFkQAhIUChBVU0JfU1RBVEVfSU5fVVNFEAMqZAoNR3Bpb0RpcmVjdGlvbhIeChpHUElPX0RJUkVDVElPTl9VTlNQRUNJRklFRBAAEhgKFEdQSU9fRElSRUNUSU9OX0lOUFVUEAESGQoVR1BJT19ESVJFQ1RJT05fT1VUUFVUEAIymQEKDEFnZW50U2VydmljZRI9CgRKb2luEhkuc3RlY2t3ZXJrLnYxLkpvaW5SZXF1ZXN0Ghouc3RlY2t3ZXJrLnYxLkpvaW5SZXNwb25zZRJKCgdTZXNzaW9uEhwuc3RlY2t3ZXJrLnYxLlNlc3Npb25SZXF1ZXN0Gh0uc3RlY2t3ZXJrLnYxLlNlc3Npb25SZXNwb25zZSgBMAFCrwEKEGNvbS5zdGVja3dlcmsudjFCCkFnZW50UHJvdG9QAVo+Y29kZS5qZWFuYXZyaWwuY29tL2plYW4vc3RlY2t3ZXJrL2dlbi9zdGVja3dlcmsvdjE7c3RlY2t3ZXJrdjGiAgNTWFiqAgxTdGVja3dlcmsuVjHKAgxTdGVja3dlcmtcVjHiAhhTdGVja3dlcmtcVjFcR1BCTWV0YWRhdGHqAg1TdGVja3dlcms6OlYxYgZwcm90bzM");
+  fileDesc("ChhzdGVja3dlcmsvdjEvYWdlbnQucHJvdG8SDHN0ZWNrd2Vyay52MSItCgtKb2luUmVxdWVzdBIMCgRjb2RlGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJIi8KDEpvaW5SZXNwb25zZRIQCghhZ2VudF9pZBgBIAEoCRINCgV0b2tlbhgCIAEoCSLyAQoOU2Vzc2lvblJlcXVlc3QSJAoFaGVsbG8YASABKAsyEy5zdGVja3dlcmsudjEuSGVsbG9IABIvCgt1c2JfZGV2aWNlcxgCIAEoCzIYLnN0ZWNrd2Vyay52MS5Vc2JEZXZpY2VzSAASLQoKZ3Bpb19saW5lcxgDIAEoCzIXLnN0ZWNrd2Vyay52MS5HcGlvTGluZXNIABItCgZyZXN1bHQYBCABKAsyGy5zdGVja3dlcmsudjEuQ29tbWFuZFJlc3VsdEgAEiIKBHBpbmcYBSABKAsyEi5zdGVja3dlcmsudjEuUGluZ0gAQgcKBWV2ZW50IsMCCg9TZXNzaW9uUmVzcG9uc2USEgoKY29tbWFuZF9pZBgBIAEoBBIiCgRwaW5nGAIgASgLMhIuc3RlY2t3ZXJrLnYxLlBpbmdIABItCgpleHBvcnRfdXNiGAMgASgLMhcuc3RlY2t3ZXJrLnYxLkV4cG9ydFVzYkgAEi8KC3JlbGVhc2VfdXNiGAQgASgLMhguc3RlY2t3ZXJrLnYxLlJlbGVhc2VVc2JIABIpCghzZXRfZ3BpbxgFIAEoCzIVLnN0ZWNrd2Vyay52MS5TZXRHcGlvSAASLwoLc3dpdGNoX2dwaW8YBiABKAsyGC5zdGVja3dlcmsudjEuU3dpdGNoR3Bpb0gAEjEKDHNldF9sYW5ndWFnZRgHIAEoCzIZLnN0ZWNrd2Vyay52MS5TZXRMYW5ndWFnZUgAQgkKB2NvbW1hbmQiBgoEUGluZyIfCgtTZXRMYW5ndWFnZRIQCghsYW5ndWFnZRgBIAEoCSI6CgVIZWxsbxIPCgd2ZXJzaW9uGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJEg4KBmtlcm5lbBgDIAEoCSIyCg1Db21tYW5kUmVzdWx0EhIKCmNvbW1hbmRfaWQYASABKAQSDQoFZXJyb3IYAiABKAkiNgoKVXNiRGV2aWNlcxIoCgdkZXZpY2VzGAEgAygLMhcuc3RlY2t3ZXJrLnYxLlVzYkRldmljZSLjAQoJVXNiRGV2aWNlEg4KBmJ1c19pZBgBIAEoCRIRCgl2ZW5kb3JfaWQYAiABKA0SEgoKcHJvZHVjdF9pZBgDIAEoDRIOCgZzZXJpYWwYBCABKAkSDwoHcHJvZHVjdBgFIAEoCRIOCgZkZXZfaWQYBiABKA0SDQoFc3BlZWQYByABKA0SJQoFc3RhdGUYCCABKA4yFi5zdGVja3dlcmsudjEuVXNiU3RhdGUSGAoQcHJvdGVjdGVkX3JlYXNvbhgJIAEoCRIPCgdsaW5rX2lkGAogASgJEg0KBXZpZGVvGAsgASgIIk8KCUV4cG9ydFVzYhIOCgZidXNfaWQYASABKAkSDwoHbGlua19pZBgCIAEoCRIOCgZ0aWNrZXQYAyABKAwSEQoJZGF0YV9wb3J0GAQgASgNIhwKClJlbGVhc2VVc2ISDgoGYnVzX2lkGAEgASgJIjIKCUdwaW9MaW5lcxIlCgVsaW5lcxgBIAMoCzIWLnN0ZWNrd2Vyay52MS5HcGlvTGluZSKSAQoIR3Bpb0xpbmUSDgoGb2Zmc2V0GAEgASgNEgwKBG5hbWUYAiABKAkSDwoHdXNlZF9ieRgDIAEoCRIMCgRoZWxkGAQgASgIEigKBmNvbmZpZxgFIAEoCzIYLnN0ZWNrd2Vyay52MS5HcGlvQ29uZmlnEg4KBmFjdGl2ZRgGIAEoCBIPCgdwcm9ibGVtGAcgASgJIngKCkdwaW9Db25maWcSDgoGb2Zmc2V0GAEgASgNEi4KCWRpcmVjdGlvbhgCIAEoDjIbLnN0ZWNrd2Vyay52MS5HcGlvRGlyZWN0aW9uEhIKCmFjdGl2ZV9sb3cYAyABKAgSFgoOaW5pdGlhbF9hY3RpdmUYBCABKAgiMgoHU2V0R3BpbxInCgVsaW5lcxgBIAMoCzIYLnN0ZWNrd2Vyay52MS5HcGlvQ29uZmlnIiwKClN3aXRjaEdwaW8SDgoGb2Zmc2V0GAEgASgNEg4KBmFjdGl2ZRgCIAEoCCplCghVc2JTdGF0ZRIZChVVU0JfU1RBVEVfVU5TUEVDSUZJRUQQABITCg9VU0JfU1RBVEVfTE9DQUwQARITCg9VU0JfU1RBVEVfUkVBRFkQAhIUChBVU0JfU1RBVEVfSU5fVVNFEAMqZAoNR3Bpb0RpcmVjdGlvbhIeChpHUElPX0RJUkVDVElPTl9VTlNQRUNJRklFRBAAEhgKFEdQSU9fRElSRUNUSU9OX0lOUFVUEAESGQoVR1BJT19ESVJFQ1RJT05fT1VUUFVUEAIymQEKDEFnZW50U2VydmljZRI9CgRKb2luEhkuc3RlY2t3ZXJrLnYxLkpvaW5SZXF1ZXN0Ghouc3RlY2t3ZXJrLnYxLkpvaW5SZXNwb25zZRJKCgdTZXNzaW9uEhwuc3RlY2t3ZXJrLnYxLlNlc3Npb25SZXF1ZXN0Gh0uc3RlY2t3ZXJrLnYxLlNlc3Npb25SZXNwb25zZSgBMAFCrwEKEGNvbS5zdGVja3dlcmsudjFCCkFnZW50UHJvdG9QAVo+Y29kZS5qZWFuYXZyaWwuY29tL2plYW4vc3RlY2t3ZXJrL2dlbi9zdGVja3dlcmsvdjE7c3RlY2t3ZXJrdjGiAgNTWFiqAgxTdGVja3dlcmsuVjHKAgxTdGVja3dlcmtcVjHiAhhTdGVja3dlcmtcVjFcR1BCTWV0YWRhdGHqAg1TdGVja3dlcms6OlYxYgZwcm90bzM");
 
 /**
  * @generated from message steckwerk.v1.JoinRequest
@@ -153,6 +153,14 @@ export type SessionResponse = Message<"steckwerk.v1.SessionResponse"> & {
      */
     value: SwitchGpio;
     case: "switchGpio";
+  } | {
+    /**
+     * for the agent's messages
+     *
+     * @generated from field: steckwerk.v1.SetLanguage set_language = 7;
+     */
+    value: SetLanguage;
+    case: "setLanguage";
   } | { case: undefined; value?: undefined };
 };
 
@@ -175,6 +183,25 @@ export type Ping = Message<"steckwerk.v1.Ping"> & {
  */
 export const PingSchema: GenMessage<Ping> = /*@__PURE__*/
   messageDesc(file_steckwerk_v1_agent, 4);
+
+/**
+ * @generated from message steckwerk.v1.SetLanguage
+ */
+export type SetLanguage = Message<"steckwerk.v1.SetLanguage"> & {
+  /**
+   * "en" or "de"
+   *
+   * @generated from field: string language = 1;
+   */
+  language: string;
+};
+
+/**
+ * Describes the message steckwerk.v1.SetLanguage.
+ * Use `create(SetLanguageSchema)` to create a new message.
+ */
+export const SetLanguageSchema: GenMessage<SetLanguage> = /*@__PURE__*/
+  messageDesc(file_steckwerk_v1_agent, 5);
 
 /**
  * @generated from message steckwerk.v1.Hello
@@ -201,7 +228,7 @@ export type Hello = Message<"steckwerk.v1.Hello"> & {
  * Use `create(HelloSchema)` to create a new message.
  */
 export const HelloSchema: GenMessage<Hello> = /*@__PURE__*/
-  messageDesc(file_steckwerk_v1_agent, 5);
+  messageDesc(file_steckwerk_v1_agent, 6);
 
 /**
  * @generated from message steckwerk.v1.CommandResult
@@ -225,7 +252,7 @@ export type CommandResult = Message<"steckwerk.v1.CommandResult"> & {
  * Use `create(CommandResultSchema)` to create a new message.
  */
 export const CommandResultSchema: GenMessage<CommandResult> = /*@__PURE__*/
-  messageDesc(file_steckwerk_v1_agent, 6);
+  messageDesc(file_steckwerk_v1_agent, 7);
 
 /**
  * @generated from message steckwerk.v1.UsbDevices
@@ -242,7 +269,7 @@ export type UsbDevices = Message<"steckwerk.v1.UsbDevices"> & {
  * Use `create(UsbDevicesSchema)` to create a new message.
  */
 export const UsbDevicesSchema: GenMessage<UsbDevices> = /*@__PURE__*/
-  messageDesc(file_steckwerk_v1_agent, 7);
+  messageDesc(file_steckwerk_v1_agent, 8);
 
 /**
  * @generated from message steckwerk.v1.UsbDevice
@@ -321,7 +348,7 @@ export type UsbDevice = Message<"steckwerk.v1.UsbDevice"> & {
  * Use `create(UsbDeviceSchema)` to create a new message.
  */
 export const UsbDeviceSchema: GenMessage<UsbDevice> = /*@__PURE__*/
-  messageDesc(file_steckwerk_v1_agent, 8);
+  messageDesc(file_steckwerk_v1_agent, 9);
 
 /**
  * Binds the device to usbip-host, dials the data port, proves itself with the
@@ -356,7 +383,7 @@ export type ExportUsb = Message<"steckwerk.v1.ExportUsb"> & {
  * Use `create(ExportUsbSchema)` to create a new message.
  */
 export const ExportUsbSchema: GenMessage<ExportUsb> = /*@__PURE__*/
-  messageDesc(file_steckwerk_v1_agent, 9);
+  messageDesc(file_steckwerk_v1_agent, 10);
 
 /**
  * Gives the device back to the Pi. Refused while it is in use.
@@ -375,7 +402,7 @@ export type ReleaseUsb = Message<"steckwerk.v1.ReleaseUsb"> & {
  * Use `create(ReleaseUsbSchema)` to create a new message.
  */
 export const ReleaseUsbSchema: GenMessage<ReleaseUsb> = /*@__PURE__*/
-  messageDesc(file_steckwerk_v1_agent, 10);
+  messageDesc(file_steckwerk_v1_agent, 11);
 
 /**
  * @generated from message steckwerk.v1.GpioLines
@@ -392,7 +419,7 @@ export type GpioLines = Message<"steckwerk.v1.GpioLines"> & {
  * Use `create(GpioLinesSchema)` to create a new message.
  */
 export const GpioLinesSchema: GenMessage<GpioLines> = /*@__PURE__*/
-  messageDesc(file_steckwerk_v1_agent, 11);
+  messageDesc(file_steckwerk_v1_agent, 12);
 
 /**
  * @generated from message steckwerk.v1.GpioLine
@@ -447,7 +474,7 @@ export type GpioLine = Message<"steckwerk.v1.GpioLine"> & {
  * Use `create(GpioLineSchema)` to create a new message.
  */
 export const GpioLineSchema: GenMessage<GpioLine> = /*@__PURE__*/
-  messageDesc(file_steckwerk_v1_agent, 12);
+  messageDesc(file_steckwerk_v1_agent, 13);
 
 /**
  * @generated from message steckwerk.v1.GpioConfig
@@ -482,7 +509,7 @@ export type GpioConfig = Message<"steckwerk.v1.GpioConfig"> & {
  * Use `create(GpioConfigSchema)` to create a new message.
  */
 export const GpioConfigSchema: GenMessage<GpioConfig> = /*@__PURE__*/
-  messageDesc(file_steckwerk_v1_agent, 13);
+  messageDesc(file_steckwerk_v1_agent, 14);
 
 /**
  * The complete set of lines the agent shall hold. Lines already held with the
@@ -502,7 +529,7 @@ export type SetGpio = Message<"steckwerk.v1.SetGpio"> & {
  * Use `create(SetGpioSchema)` to create a new message.
  */
 export const SetGpioSchema: GenMessage<SetGpio> = /*@__PURE__*/
-  messageDesc(file_steckwerk_v1_agent, 14);
+  messageDesc(file_steckwerk_v1_agent, 15);
 
 /**
  * @generated from message steckwerk.v1.SwitchGpio
@@ -524,7 +551,7 @@ export type SwitchGpio = Message<"steckwerk.v1.SwitchGpio"> & {
  * Use `create(SwitchGpioSchema)` to create a new message.
  */
 export const SwitchGpioSchema: GenMessage<SwitchGpio> = /*@__PURE__*/
-  messageDesc(file_steckwerk_v1_agent, 15);
+  messageDesc(file_steckwerk_v1_agent, 16);
 
 /**
  * @generated from enum steckwerk.v1.UsbState

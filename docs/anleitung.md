@@ -14,6 +14,12 @@ Beispiel: der Pi `3dp1` am Drucker und die VM `klippercmd` mit Klipper.
 Der Pi öffnet keinen Anschluss. `usbipd` (3240, ohne jede Anmeldung) wird nicht mehr
 gebraucht.
 
+Mit HTTPS über edgegate: `https://steckwerk.mgmt`, nur im LAN (Host `steckwerk`,
+Zertifikat der internen CA, DNS-Eintrag legt edgegate in der OPNsense an). Der Host
+braucht `proxy_buffering off;`, sonst bleibt die Seite stehen und zeigt Änderungen erst
+nach einem Neuladen. Auf der Startseite `start.mgmt` stehen Fluidd und steckwerk
+nebeneinander unter **3D-Druck**.
+
 ## Einrichten
 
 Das geht neben dem alten Aufbau. Neue Geräte stehen auf „Nur anzeigen“, und
@@ -30,7 +36,10 @@ sudo systemctl enable --now steckwerk-server
 sudo steckwerk password
 ```
 
-Dann `http://klippercmd:7242` öffnen, anmelden, **Agent hinzufügen**.
+Dann `https://steckwerk.mgmt` öffnen (über edgegate, nur im LAN; direkt geht
+`http://klippercmd:7242`), anmelden, **Add agent**. Oben rechts stellt
+**DE** alles auf Deutsch um, auch die Meldungen von Server und Agent (ab 0.2.0;
+voreingestellt ist Englisch). Die Beschriftungen unten sind die deutschen.
 
 **Auf dem Pi** (`steckwerk-armv6` und `deploy/steckwerk-agent.service`):
 

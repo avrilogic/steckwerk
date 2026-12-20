@@ -15,6 +15,7 @@ import (
 
 	v1 "code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1"
 	"code.jeanavril.com/jean/steckwerk/gen/steckwerk/v1/steckwerkv1connect"
+	"code.jeanavril.com/jean/steckwerk/internal/l10n"
 	"code.jeanavril.com/jean/steckwerk/internal/usb"
 )
 
@@ -26,12 +27,13 @@ type controlService struct {
 	joinCode func() (string, time.Time, error)
 }
 
-func invalid(format string, args ...any) error {
-	return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(format, args...))
+func invalid(en, de string, args ...any) error {
+	return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(l10n.T(en, de), args...))
 }
 
-func notFound(what string) error {
-	return connect.NewError(connect.CodeNotFound, what+" gibt es nicht mehr")
+// notFound says that something is gone, e.g. notFound("This rule", "Diese Regel").
+func notFound(en, de string) error {
+	return connect.NewError(connect.CodeNotFound, l10n.T(en+" no longer exists", de+" gibt es nicht mehr"))
 }
 
 // Watch sends the state at once and after every change, at most 10 times a
@@ -81,7 +83,7 @@ func (s controlService) CreateJoinCode(context.Context, *v1.CreateJoinCodeReques
 // update changes the stored state and puts it back if it cannot be saved
 // (c.mu held).
 func (c *core) update(change func(st *storedState) error) error {
-	old := storedState{Agents: slices.Clone(c.st.Agents), Rules: slices.Clone(c.st.Rules), Pins: slices.Clone(c.st.Pins)}
+	old := storedState{Agents: slices.Clone(c.st.Agents), Rules: slices.Clone(c.st.Rules), Pins: slices.Clone(c.st.Pins), Language: c.st.Language}
 	err := change(&c.st)
 	if err == nil {
 		if err = c.save(); err != nil {
@@ -97,17 +99,37 @@ func (c *core) update(change func(st *storedState) error) error {
 	return nil
 }
 
+// SetLanguage changes the language for the web UI, the server and its agents.
+func (s controlService) SetLanguage(_ context.Context, req *v1.SetLanguageRequest) (*v1.SetLanguageResponse, error) {
+	lang := req.GetLanguage()
+	if lang != l10n.EN && lang != l10n.DE {
+		return nil, invalid("unknown language %q", "unbekannte Sprache %q", lang)
+	}
+	s.c.mu.Lock()
+	defer s.c.mu.Unlock()
+	if err := s.c.update(func(st *storedState) error { st.Language = lang; return nil }); err != nil {
+		return nil, err
+	}
+	_ = l10n.Set(lang)
+	for _, a := range s.c.agents {
+		if a.session != nil {
+			s.c.pushLanguage(s.c.ctx, a.session)
+		}
+	}
+	return &v1.SetLanguageResponse{}, nil
+}
+
 func (s controlService) RemoveAgent(_ context.Context, req *v1.RemoveAgentRequest) (*v1.RemoveAgentResponse, error) {
 	c := s.c
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a := c.agents[req.GetAgentId()]
 	if a == nil {
-		return nil, notFound("Diesen Agenten")
+		return nil, notFound("This agent", "Diesen Agenten")
 	}
 	for _, l := range c.links {
 		if l.AgentID == req.GetAgentId() {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("%s ist noch verbunden. Erst lösen, dann entfernen.", l.Name))
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(l10n.T("%s is still connected. Disconnect it first, then remove.", "%s ist noch verbunden. Erst lösen, dann entfernen."), l.Name))
 		}
 	}
 	name := c.agentName(req.GetAgentId())
@@ -122,9 +144,9 @@ func (s controlService) RemoveAgent(_ context.Context, req *v1.RemoveAgentReques
 	}
 	delete(c.agents, req.GetAgentId())
 	if a.session != nil {
-		a.session.end(errors.New("der Agent wurde entfernt"))
+		a.session.end(errors.New(l10n.T("the agent was removed", "der Agent wurde entfernt")))
 	}
-	c.event(false, "%s wurde entfernt", name)
+	c.event(false, l10n.F("%s was removed", "%s wurde entfernt", name))
 	return &v1.RemoveAgentResponse{}, nil
 }
 
@@ -134,7 +156,7 @@ func (s controlService) SetAutoNew(_ context.Context, req *v1.SetAutoNewRequest)
 	return &v1.SetAutoNewResponse{}, s.c.update(func(st *storedState) error {
 		a := st.agent(req.GetAgentId())
 		if a == nil {
-			return notFound("Diesen Agenten")
+			return notFound("This agent", "Diesen Agenten")
 		}
 		a.AutoNew = req.GetAutoNew()
 		return nil
@@ -149,19 +171,19 @@ func (s controlService) SetRule(_ context.Context, req *v1.SetRuleRequest) (*v1.
 	}
 	switch {
 	case r.VendorID > 0xffff || r.ProductID > 0xffff || r.VendorID == 0:
-		return nil, invalid("VID:PID ist ungültig")
+		return nil, invalid("invalid VID:PID", "VID:PID ist ungültig")
 	case r.BusID != "" && !usb.ValidBusID(r.BusID):
-		return nil, invalid("der Anschluss %q ist ungültig", r.BusID)
+		return nil, invalid("invalid port %q", "der Anschluss %q ist ungültig", r.BusID)
 	case r.Action < v1.RuleAction_RULE_ACTION_AUTO || r.Action > v1.RuleAction_RULE_ACTION_NEVER:
-		return nil, invalid("die Regel ist unbekannt")
+		return nil, invalid("unknown rule", "die Regel ist unbekannt")
 	case len(r.Name) > 80:
-		return nil, invalid("der Name ist zu lang")
+		return nil, invalid("the name is too long", "der Name ist zu lang")
 	}
 	s.c.mu.Lock()
 	defer s.c.mu.Unlock()
 	err := s.c.update(func(st *storedState) error {
 		if st.agent(r.AgentID) == nil {
-			return notFound("Diesen Agenten")
+			return notFound("This agent", "Diesen Agenten")
 		}
 		r.ID = fmt.Sprintf("%s-%04x-%04x-%s", r.AgentID, r.VendorID, r.ProductID, r.BusID)
 		st.Rules = slices.DeleteFunc(st.Rules, func(o storedRule) bool { return o.ID == r.ID })
@@ -191,7 +213,7 @@ func (s controlService) DeleteRule(_ context.Context, req *v1.DeleteRuleRequest)
 		n := len(st.Rules)
 		st.Rules = slices.DeleteFunc(st.Rules, func(r storedRule) bool { return r.ID == req.GetRuleId() })
 		if len(st.Rules) == n {
-			return notFound("Diese Regel")
+			return notFound("This rule", "Diese Regel")
 		}
 		return nil
 	})
@@ -207,15 +229,15 @@ func (s controlService) ConnectUsb(_ context.Context, req *v1.ConnectUsbRequest)
 	d := c.deviceOf(k)
 	switch {
 	case d == nil:
-		return nil, notFound("Dieses Gerät")
+		return nil, notFound("This device", "Dieses Gerät")
 	case d.GetProtectedReason() != "":
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "Das Gerät gehört dem Pi: "+d.GetProtectedReason())
+		return nil, connect.NewError(connect.CodeFailedPrecondition, l10n.T("The device belongs to the Pi: ", "Das Gerät gehört dem Pi: ")+d.GetProtectedReason())
 	case c.st.action(k.agent, d) == v1.RuleAction_RULE_ACTION_NEVER:
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "Für dieses Gerät gilt „Nie“.")
+		return nil, connect.NewError(connect.CodeFailedPrecondition, l10n.T("This device is set to “Never”.", "Für dieses Gerät gilt „Nie“."))
 	case c.linkOf(k) != nil:
 		return &v1.ConnectUsbResponse{}, nil
 	case d.GetState() == v1.UsbState_USB_STATE_IN_USE && d.GetLinkId() == "":
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "Das Gerät wird schon von einem anderen Programm weitergereicht.")
+		return nil, connect.NewError(connect.CodeFailedPrecondition, l10n.T("The device is already passed on by another program.", "Das Gerät wird schon von einem anderen Programm weitergereicht."))
 	}
 	a := c.attemptFor(k, d.GetDevId())
 	if !a.running {
@@ -234,7 +256,7 @@ func (s controlService) DisconnectUsb(ctx context.Context, req *v1.DisconnectUsb
 	l := c.linkOf(k)
 	if l == nil {
 		c.mu.Unlock()
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "Das Gerät ist nicht verbunden.")
+		return nil, connect.NewError(connect.CodeFailedPrecondition, l10n.T("The device is not connected.", "Das Gerät ist nicht verbunden."))
 	}
 	if err := c.vhci.Detach(l.Port); err != nil {
 		c.mu.Unlock()
@@ -242,7 +264,7 @@ func (s controlService) DisconnectUsb(ctx context.Context, req *v1.DisconnectUsb
 	}
 	// Stay away until it is replugged or someone connects it again.
 	c.attemptFor(k, l.DevID).hold = true
-	c.event(false, "%s von Hand gelöst", l.Name)
+	c.event(false, l10n.F("%s disconnected by hand", "%s von Hand gelöst", l.Name))
 	if session := c.agents[k.agent].session; session != nil {
 		c.background(func() { c.giveBack(session, k) })
 	}
@@ -261,7 +283,7 @@ func (c *core) giveBack(s *session, k devKey) {
 			return
 		}
 	}
-	c.log.Warn("Gerät nicht zurückgegeben", "agent", k.agent, "bus", k.bus, "err", err)
+	c.log.Warn("device not given back", "agent", k.agent, "bus", k.bus, "err", err)
 }
 
 func (s controlService) SetPin(ctx context.Context, req *v1.SetPinRequest) (*v1.SetPinResponse, error) {
@@ -274,10 +296,10 @@ func (s controlService) SetPin(ctx context.Context, req *v1.SetPinRequest) (*v1.
 		LockPrinting: in.GetLockWhilePrinting(),
 	}
 	if p.Name == "" || len(p.Name) > 80 {
-		return nil, invalid("Der Schalter braucht einen Namen.")
+		return nil, invalid("The switch needs a name.", "Der Schalter braucht einen Namen.")
 	}
 	if in.GetConfig().GetDirection() == v1.GpioDirection_GPIO_DIRECTION_UNSPECIFIED {
-		return nil, invalid("Ein- oder Ausgang?")
+		return nil, invalid("Input or output?", "Ein- oder Ausgang?")
 	}
 	c := s.c
 	if p.ID != "" {
@@ -290,11 +312,11 @@ func (s controlService) SetPin(ctx context.Context, req *v1.SetPinRequest) (*v1.
 	defer c.mu.Unlock()
 	err := c.update(func(st *storedState) error {
 		if st.agent(p.AgentID) == nil {
-			return notFound("Diesen Agenten")
+			return notFound("This agent", "Diesen Agenten")
 		}
 		for _, o := range st.Pins {
 			if o.ID != p.ID && o.AgentID == p.AgentID && o.Offset == p.Offset {
-				return invalid("GPIO %d gehört schon zu „%s“.", p.Offset, o.Name)
+				return invalid("GPIO %d already belongs to “%s”.", "GPIO %d gehört schon zu „%s“.", p.Offset, o.Name)
 			}
 		}
 		if p.ID == "" {
@@ -304,10 +326,10 @@ func (s controlService) SetPin(ctx context.Context, req *v1.SetPinRequest) (*v1.
 		}
 		old := st.pin(p.ID)
 		if old == nil {
-			return notFound("Diesen Schalter")
+			return notFound("This switch", "Diesen Schalter")
 		}
 		if old.AgentID != p.AgentID {
-			return invalid("Ein Schalter kann den Agenten nicht wechseln.")
+			return invalid("A switch cannot move to another agent.", "Ein Schalter kann den Agenten nicht wechseln.")
 		}
 		*old = p
 		return nil
@@ -332,7 +354,7 @@ func (s controlService) DeletePin(ctx context.Context, req *v1.DeletePinRequest)
 	err := c.update(func(st *storedState) error {
 		found := st.pin(req.GetPinId())
 		if found == nil {
-			return notFound("Diesen Schalter")
+			return notFound("This switch", "Diesen Schalter")
 		}
 		p = *found
 		st.Pins = slices.DeleteFunc(st.Pins, func(o storedPin) bool { return o.ID == p.ID })
@@ -341,7 +363,7 @@ func (s controlService) DeletePin(ctx context.Context, req *v1.DeletePinRequest)
 	if err != nil {
 		return nil, err
 	}
-	c.event(false, "%s entfernt", p.Name)
+	c.event(false, l10n.F("%s removed", "%s entfernt", p.Name))
 	if a := c.agents[p.AgentID]; a.session != nil {
 		c.pushPins(c.ctx, a.session)
 	}
@@ -354,7 +376,7 @@ func (s controlService) guardPin(ctx context.Context, id string, force bool) err
 	locked := p != nil && p.LockPrinting
 	s.c.mu.Unlock()
 	if p == nil {
-		return notFound("Diesen Schalter")
+		return notFound("This switch", "Diesen Schalter")
 	}
 	if !locked {
 		return nil
@@ -363,7 +385,7 @@ func (s controlService) guardPin(ctx context.Context, id string, force bool) err
 }
 
 func (s controlService) SwitchPin(ctx context.Context, req *v1.SwitchPinRequest) (*v1.SwitchPinResponse, error) {
-	p, err := s.c.switchPin(ctx, req.GetPinId(), req.GetActive(), req.GetForce(), "")
+	p, err := s.c.switchPin(ctx, req.GetPinId(), req.GetActive(), req.GetForce(), l10n.Text{})
 	if err != nil {
 		return nil, err
 	}
@@ -372,7 +394,7 @@ func (s controlService) SwitchPin(ctx context.Context, req *v1.SwitchPinRequest)
 
 // switchPin sets an output. by names who asked, for the event; "" is the web
 // UI.
-func (c *core) switchPin(ctx context.Context, id string, active, force bool, by string) (*v1.Pin, error) {
+func (c *core) switchPin(ctx context.Context, id string, active, force bool, by l10n.Text) (*v1.Pin, error) {
 	want := v1.PinState_PIN_STATE_OFF
 	if active {
 		want = v1.PinState_PIN_STATE_ON
@@ -381,7 +403,7 @@ func (c *core) switchPin(ctx context.Context, id string, active, force bool, by 
 	p := c.st.pin(id)
 	if p == nil {
 		c.mu.Unlock()
-		return nil, notFound("Diesen Schalter")
+		return nil, notFound("This switch", "Diesen Schalter")
 	}
 	pin := *p
 	before := c.pinProto(pin)
@@ -391,7 +413,7 @@ func (c *core) switchPin(ctx context.Context, id string, active, force bool, by 
 		return nil, err
 	}
 	if !pin.Output {
-		return nil, invalid("%s ist ein Eingang.", pin.Name)
+		return nil, invalid("%s is an input.", "%s ist ein Eingang.", pin.Name)
 	}
 	if before.GetState() == want {
 		return before, nil // nothing to do, so nothing to refuse
@@ -414,10 +436,10 @@ func (c *core) switchPin(ctx context.Context, id string, active, force bool, by 
 		l.Active = active
 		a.lines[pin.Offset] = l
 	}
-	word := "ausgeschaltet"
+	text := l10n.F("%s switched off", "%s ausgeschaltet", pin.Name)
 	if active {
-		word = "eingeschaltet"
+		text = l10n.F("%s switched on", "%s eingeschaltet", pin.Name)
 	}
-	c.event(false, "%s %s%s", pin.Name, word, by)
+	c.event(false, l10n.Text{EN: text.EN + by.EN, DE: text.DE + by.DE})
 	return c.pinProto(pin), nil
 }
